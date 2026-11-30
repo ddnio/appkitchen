@@ -10,13 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/chromedp/cdproto/runtime"
-	"github.com/chromedp/chromedp"
 	"appkitchen/engine"
 	"appkitchen/harness"
+	"github.com/chromedp/cdproto/runtime"
+	"github.com/chromedp/chromedp"
 )
 
-func TestChromeProbeDistinguishesReactWarningsFromApplicationErrors(t *testing.T) {
+func TestChromeProbeClassifiesDiagnostics(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = io.WriteString(w, harness.HTML())
@@ -54,6 +54,26 @@ func TestChromeProbeDistinguishesReactWarningsFromApplicationErrors(t *testing.T
 			"warning", "Each child in a list", 0},
 		{"formatted-error", `console.error("Could not load %s", "preferences");`, "console", "preferences", 1},
 		{"prefixed-error", `console.error("Warning: Could not load %s", "preferences");`, "console", "preferences", 1},
+		{"anonymous-window-error", `const error = new EvalError('injected');
+			error.stack = 'EvalError: injected\n    at new Function (<anonymous>)\n    at <anonymous>:1:28\n    at <anonymous>:1:73';
+			window.onerror(error.message, 'https://preview.example/api/projects/p_1/versions/2/doc?ticket=test', 1, 28, error);`, "", "", 0},
+		{"anonymous-rejection", `const error = new Error('injected');
+			error.stack = 'Error: injected\n    at <anonymous>:1:28';
+			void Promise.reject(error);`, "", "", 0},
+		{"app-eval-window-error", "eval('42');\n//# sourceURL=app.js\n", "error", "EvalError", 1},
+		{"app-eval-rejection", "void (async () => eval('42'))();\n//# sourceURL=app.js\n", "rejection", "Content Security Policy", 1},
+		{"app-stack-after-anonymous", `const error = new Error('from preview');
+			error.stack = 'Error: from preview\n    at <anonymous>:1:28\n    at test (https://preview.example/api/projects/p_1/versions/2/doc?ticket=test:2:15)';
+			void Promise.reject(error);`, "rejection", "from preview", 1},
+		{"stackless-window-error", `throw 'raw app error';`, "error", "raw app error", 1},
+		{"stackless-rejection", `void Promise.reject('raw app rejection');`, "rejection", "raw app rejection", 1},
+		{"syntax-error", `const invalid = ;`, "error", "SyntaxError", 1},
+		{"extension-window-error", `const error = new Error('from extension');
+			error.stack = 'Error: from extension\n    at setup (app.js:1:4)';
+			window.onerror(error.message, 'chrome-extension://fixture/content.js', 1, 28, error);`, "", "", 0},
+		{"extension-rejection", `const error = new Error('from extension');
+			error.stack = 'Error: from extension\n    at setup (chrome-extension://fixture/app.js:1:28)';
+			void Promise.reject(error);`, "", "", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			html := "<!doctype html><html><head></head><body><p>Diagnostic fixture</p><script>" + tc.js + "</script></body></html>"
@@ -82,9 +102,18 @@ func TestChromeProbeDistinguishesReactWarningsFromApplicationErrors(t *testing.T
 				return params.WithAwaitPromise(true)
 			}))
 			if err != nil || got.Load.HarnessError != nil || got.Load.ErrorCount != tc.errorCount ||
-				(got.Load.FirstError == nil) != (tc.errorCount == 0) || len(got.Diagnostics) != 1 ||
-				got.Diagnostics[0].Kind != tc.kind || !strings.Contains(got.Diagnostics[0].Msg, tc.message) {
+				(got.Load.FirstError == nil) != (tc.errorCount == 0) {
 				t.Fatalf("load=%+v diagnostics=%+v err=%v", got.Load, got.Diagnostics, err)
+			}
+			if tc.kind == "" {
+				if len(got.Diagnostics) != 0 {
+					t.Fatalf("unexpected diagnostics: %+v", got.Diagnostics)
+				}
+				return
+			}
+			if len(got.Diagnostics) != 1 || got.Diagnostics[0].Kind != tc.kind ||
+				!strings.Contains(got.Diagnostics[0].Msg, tc.message) {
+				t.Fatalf("expected %s containing %q, got %+v", tc.kind, tc.message, got.Diagnostics)
 			}
 		})
 	}

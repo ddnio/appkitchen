@@ -10,27 +10,27 @@ const observer = new MutationObserver(() => { lastMutation = performance.now(); 
 observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
 
 const extensionSource = /^(?:chrome-extension|moz-extension|safari(?:-web)?-extension):[/]{2}/i;
-const stackFrame = /(?:^\s*at\s+(?:.*\(|(?:async )?)|^|@)(about:srcdoc|[a-z][a-z\d+.-]*:\/\/\S+?|\/\S+?|app\.js)(?::(\d+):(\d+))?\)?[ \t]*$/i;
+const stackFrame = /^(?:\s*at\s+(?:.*\(|(?:async )?)|(?:[^@:]*@)?)(\S+?):(\d+):(\d+)\)?[ \t]*$/i;
 const previewDocSource = /^(?:https?:\/\/[^/]+)?\/api\/projects\/[^/]+\/versions\/\d+\/doc$/;
 
-function stackLocation(error, ignoreExtensions = false) {
+function stackLocation(error, requireAppFrame = false) {
   if (typeof error?.stack !== "string") return [0, 0];
-  let firstFrame = true;
-  for (const frame of error.stack.split(/\n/)) {
+  let hasLocatedFrame = false;
+  for (const frame of error.stack.split(/\r?\n/)) {
     const match = stackFrame.exec(frame);
     if (!match) continue;
     const [, source, line, col] = match;
-    // The first sourced frame identifies the origin; later frames are callers.
-    if (firstFrame && ignoreExtensions && extensionSource.test(source)) return null;
-    firstFrame = false;
-    if (!line || extensionSource.test(source)) continue;
+    hasLocatedFrame = true;
+    if (extensionSource.test(source)) continue;
     const path = source.split(/[?#]/, 1)[0];
     if (path === "about:srcdoc") return [+line, +col, path];
     if (/(?:^|\/)app\.js$/.test(path)) return [+line, +col, "app.js"];
     // Inline document offsets use the same mapping as window.onerror.
     if (previewDocSource.test(path)) return [+line, +col];
   }
-  return [0, 0];
+  // A plugin's inline script can report the document URL in window.onerror,
+  // even when every located stack frame is anonymous or outside the app.
+  return requireAppFrame && hasLocatedFrame ? null : [0, 0];
 }
 
 function recordError(kind, msg, line = 0, col = 0, source) {
@@ -41,7 +41,7 @@ function recordError(kind, msg, line = 0, col = 0, source) {
 }
 
 window.onerror = (msg, source, line, col, error) => {
-  if (extensionSource.test(source || "") || (!source && stackLocation(error, true) === null)) return;
+  if (extensionSource.test(source || "") || stackLocation(error, true) === null) return;
   recordError("error", msg, line, col);
 };
 window.addEventListener("unhandledrejection", event => {
