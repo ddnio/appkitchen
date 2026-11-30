@@ -65,6 +65,7 @@ import {
 import { applyConceptEvents, buildRunFlags } from "../utils/planConcepts";
 import { clearPlanDrafts, loadPlanDraft, savePlanDraft } from "../utils/planDraftStorage";
 import {
+  getComposerDraftPageGeneration,
   loadComposerDraft,
   restoreComposerDraft,
   saveComposerDraft,
@@ -647,6 +648,7 @@ export function WorkspacePage() {
     const initialPlanGate = Boolean(state?.planGate);
     initialPromptSentRef.current = true;
     setPlanGate(initialPlanGate);
+    const draftPageGeneration = getComposerDraftPageGeneration();
     navigate(location.pathname, { replace: true, state: null });
     void startRun({
       message: initialPrompt,
@@ -657,7 +659,7 @@ export function WorkspacePage() {
         autoPlan: shouldAutoPlan(),
       }),
     }).then((ok) => {
-      if (!ok) restoreComposerDraft(projectId, initialDraft);
+      if (!ok) restoreComposerDraft(projectId, initialDraft, draftPageGeneration);
     });
   }, [location.state, location.pathname, projectId, eventsLoaded, navigate, startRun]);
 
@@ -1057,6 +1059,7 @@ export function WorkspacePage() {
   async function handleSendChat() {
     const text = draft.trim();
     if (!text || isRunning || sending) return;
+    const draftPageGeneration = getComposerDraftPageGeneration();
     saveComposerDraft(projectId, "");
     const ok = await startRun({
       message: text,
@@ -1068,7 +1071,7 @@ export function WorkspacePage() {
         autoPlan: shouldAutoPlan(),
       }),
     });
-    if (!ok) restoreComposerDraft(projectId, draft);
+    if (!ok) restoreComposerDraft(projectId, draft, draftPageGeneration);
   }
 
   function handleComposerKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {

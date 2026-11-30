@@ -13,24 +13,26 @@ const extensionSource = /^(?:chrome-extension|moz-extension|safari(?:-web)?-exte
 const stackFrame = /^(?:\s*at\s+(?:.*\(|(?:async )?)|(?:[^@:]*@)?)(\S+?):(\d+):(\d+)\)?[ \t]*$/i;
 const previewDocSource = /^(?:https?:\/\/[^/]+)?\/api\/projects\/[^/]+\/versions\/\d+\/doc$/;
 
-function stackLocation(error, requireAppFrame = false) {
+function stackLocation(error, filterInjected = false) {
   if (typeof error?.stack !== "string") return [0, 0];
   let hasLocatedFrame = false;
+  let namedLocation;
   for (const frame of error.stack.split(/\r?\n/)) {
     const match = stackFrame.exec(frame);
     if (!match) continue;
     const [, source, line, col] = match;
     hasLocatedFrame = true;
-    if (extensionSource.test(source)) continue;
+    if (extensionSource.test(source) || source === "<anonymous>") continue;
+    if (filterInjected) namedLocation ??= [+line, +col];
     const path = source.split(/[?#]/, 1)[0];
     if (path === "about:srcdoc") return [+line, +col, path];
     if (/(?:^|\/)app\.js$/.test(path)) return [+line, +col, "app.js"];
     // Inline document offsets use the same mapping as window.onerror.
     if (previewDocSource.test(path)) return [+line, +col];
   }
-  // A plugin's inline script can report the document URL in window.onerror,
-  // even when every located stack frame is anonymous or outside the app.
-  return requireAppFrame && hasLocatedFrame ? null : [0, 0];
+  // Extension frames are explicit, and injected inline scripts can have an
+  // entirely anonymous stack despite a document URL in window.onerror.
+  return namedLocation ?? (filterInjected && hasLocatedFrame ? null : [0, 0]);
 }
 
 function recordError(kind, msg, line = 0, col = 0, source) {

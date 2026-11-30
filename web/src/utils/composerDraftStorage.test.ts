@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   composerDraftAfterFailedSend,
+  getComposerDraftPageGeneration,
   loadComposerDraft,
   restoreComposerDraft,
   saveComposerDraft,
@@ -56,7 +57,7 @@ describe("composer draft session storage", () => {
     const onChange = vi.fn();
     const unsubscribe = subscribeToComposerDrafts(onChange);
 
-    restoreComposerDraft("p_a", "增加搜索");
+    restoreComposerDraft("p_a", "增加搜索", getComposerDraftPageGeneration());
     expect(onChange).toHaveBeenCalledOnce();
     expect(loadComposerDraft("p_a")).toBe("增加搜索\n加筛选");
     expect(loadComposerDraft("p_b")).toBe("支持中文");
@@ -71,5 +72,10 @@ describe("composerDraftAfterFailedSend", () => {
 
   it("prepends the submitted draft to edits made while the request was pending", () => {
     expect(composerDraftAfterFailedSend("增加搜索", "再加筛选")).toBe("增加搜索\n再加筛选");
+  });
+
+  it("keeps the current draft when the document left before the request failed", () => {
+    expect(composerDraftAfterFailedSend("增加搜索", "", true)).toBe("");
+    expect(composerDraftAfterFailedSend("增加搜索", "再加筛选", true)).toBe("再加筛选");
   });
 });

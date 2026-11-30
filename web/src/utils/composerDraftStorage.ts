@@ -1,6 +1,16 @@
 const KEY_PREFIX = "appkitchen_composer_draft:";
 const inMemoryDrafts = new Map<string, string>();
 const listeners = new Set<() => void>();
+let pagehideGeneration = 0;
+
+// Returning from the back-forward cache can start new sends without reviving older callbacks.
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => { pagehideGeneration += 1; });
+}
+
+export function getComposerDraftPageGeneration(): number {
+  return pagehideGeneration;
+}
 
 export function subscribeToComposerDrafts(listener: () => void): () => void {
   listeners.add(listener);
@@ -34,10 +44,13 @@ export function saveComposerDraft(projectId: string, draft: string): void {
   for (const listener of listeners) listener();
 }
 
-export function composerDraftAfterFailedSend(submitted: string, current: string): string {
+export function composerDraftAfterFailedSend(submitted: string, current: string, pageLeft = false): string {
+  if (pageLeft) return current;
   return current ? `${submitted}\n${current}` : submitted;
 }
 
-export function restoreComposerDraft(projectId: string, submitted: string): void {
-  saveComposerDraft(projectId, composerDraftAfterFailedSend(submitted, loadComposerDraft(projectId)));
+export function restoreComposerDraft(projectId: string, submitted: string, requestGeneration: number): void {
+  const current = loadComposerDraft(projectId);
+  const restored = composerDraftAfterFailedSend(submitted, current, requestGeneration !== pagehideGeneration);
+  if (restored !== current) saveComposerDraft(projectId, restored);
 }

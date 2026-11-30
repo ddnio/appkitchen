@@ -62,6 +62,8 @@ func TestChromeProbeClassifiesDiagnostics(t *testing.T) {
 			void Promise.reject(error);`, "", "", 0},
 		{"app-eval-window-error", "eval('42');\n//# sourceURL=app.js\n", "error", "EvalError", 1},
 		{"app-eval-rejection", "void (async () => eval('42'))();\n//# sourceURL=app.js\n", "rejection", "Content Security Policy", 1},
+		{"named-inline-window-error", "throw new Error('game throw');\n//# sourceURL=game.js\n", "error", "game throw", 1},
+		{"named-inline-rejection", "void Promise.reject(new Error('game rejection'));\n//# sourceURL=game.js\n", "rejection", "game rejection", 1},
 		{"app-stack-after-anonymous", `const error = new Error('from preview');
 			error.stack = 'Error: from preview\n    at <anonymous>:1:28\n    at test (https://preview.example/api/projects/p_1/versions/2/doc?ticket=test:2:15)';
 			void Promise.reject(error);`, "rejection", "from preview", 1},
