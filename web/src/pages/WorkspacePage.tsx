@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { AlertCircle, ArrowUp, ClipboardCheck, Loader2, RefreshCw, WifiOff } from "lucide-react";
 import {
@@ -64,6 +64,12 @@ import {
 } from "../utils/timeline";
 import { applyConceptEvents, buildRunFlags } from "../utils/planConcepts";
 import { clearPlanDrafts, loadPlanDraft, savePlanDraft } from "../utils/planDraftStorage";
+import {
+  finishSendingComposerDraft,
+  loadComposerDraft,
+  saveComposerDraft,
+  subscribeToComposerDrafts,
+} from "../utils/composerDraftStorage";
 
 function shouldAutoPlan(): boolean {
   try {
@@ -107,7 +113,7 @@ export function WorkspacePage() {
   const [events, setEvents] = useState<EngineEvent[]>([]);
   const [eventsLoaded, setEventsLoaded] = useState(false);
   const [localActiveRun, setLocalActiveRun] = useState<ActiveRunInfo | null>(null);
-  const [stopping, setStopping] = useState(false);
+  const [stoppingRunId, setStoppingRunId] = useState<string | null>(null);
   const [restoreItems, setRestoreItems] = useState<RestoreTimelineItem[]>([]);
   const [sseDisconnected, setSseDisconnected] = useState<EventStreamDisconnectedInfo | null>(null);
   const [sseReconnectNonce, setSseReconnectNonce] = useState(0);
@@ -146,7 +152,8 @@ export function WorkspacePage() {
   }, []);
 
   // Composer & Plan Gate state
-  const [draft, setDraft] = useState("");
+  const readDraft = useCallback(() => loadComposerDraft(projectId), [projectId]);
+  const draft = useSyncExternalStore(subscribeToComposerDrafts, readDraft);
   const [planGate, setPlanGate] = useState(false);
   const [planDraft, setPlanDraft] = useState<PlanDraftState | null>(null);
   const [approvedPlanSpecs, setApprovedPlanSpecs] = useState<Record<string, Spec>>({});
@@ -177,12 +184,6 @@ export function WorkspacePage() {
   useEffect(() => {
     followAgentRef.current = followAgent;
   }, [followAgent]);
-
-  useEffect(() => {
-    if (!localActiveRun) {
-      setStopping(false);
-    }
-  }, [localActiveRun]);
 
   const loadProject = useCallback(
     async (options?: { selectLatest?: boolean; silent?: boolean }) => {
@@ -287,6 +288,9 @@ export function WorkspacePage() {
     setLoadingCodeN(null);
     setSelectedVersionN(null);
     setLocalActiveRun(null);
+    setStoppingRunId(null);
+    setSending(false);
+    isComposingRef.current = false;
     setSseDisconnected(null);
     setActiveTab("preview");
     setFollowAgent(true);
@@ -391,8 +395,7 @@ export function WorkspacePage() {
       }
 
       if (effects.sawRunFinishedOrError) {
-        setLocalActiveRun(null);
-        setStopping(false);
+        setLocalActiveRun((prev) => reconcileActiveRun(prev, terminalRunIdsRef.current));
         void refreshQuota();
       } else if (effects.sawConceptImageReady) {
         void refreshQuota();
@@ -513,7 +516,6 @@ export function WorkspacePage() {
             setLocalActiveRun(candidateActiveRun);
           } else if (evRes !== null && !pollStartedRun) {
             setLocalActiveRun(null);
-            setStopping(false);
           }
           const sorted = [...(detailRes.versions ?? [])].sort((a, b) => b.n - a.n);
           const latestN = sorted[0]?.n ?? detailRes.state?.current?.n ?? null;
@@ -543,9 +545,11 @@ export function WorkspacePage() {
   const startRun = useCallback(
     async (payload: StartRunPayload): Promise<boolean> => {
       if (!projectId) return false;
+      const projectGen = projectGenRef.current;
       setSending(true);
       try {
         const res = await api.startRun(projectId, payload);
+        if (projectGenRef.current !== projectGen) return true;
         activityRevRef.current += 1;
         lastSseActivityRef.current = Date.now();
         lastWatchdogPollRef.current = 0;
@@ -577,6 +581,7 @@ export function WorkspacePage() {
         setInspectedSpec(null);
         return true;
       } catch (err) {
+        if (projectGenRef.current !== projectGen) return false;
         const outcome = classifyStartRunError(err, {
           user: authUser,
           quota,
@@ -602,7 +607,7 @@ export function WorkspacePage() {
         }
         return false;
       } finally {
-        setSending(false);
+        if (projectGenRef.current === projectGen) setSending(false);
       }
     },
     [projectId, notify, loadProject, updateQuota, refreshQuota, authUser, siteInfo, quota, openAuthModal]
@@ -618,8 +623,9 @@ export function WorkspacePage() {
     const initialPlanGate = Boolean(state?.planGate);
     initialPromptSentRef.current = true;
     setPlanGate(initialPlanGate);
+    const savedAsDraft = !loadComposerDraft(projectId);
+    if (savedAsDraft) saveComposerDraft(projectId, initialPrompt);
     navigate(location.pathname, { replace: true, state: null });
-    const reqProjectId = projectId;
     void startRun({
       message: initialPrompt,
       source: "chat",
@@ -629,9 +635,7 @@ export function WorkspacePage() {
         autoPlan: shouldAutoPlan(),
       }),
     }).then((ok) => {
-      if (!ok && activeProjectIdRef.current === reqProjectId) {
-        setDraft((prev) => (prev ? prev : initialPrompt));
-      }
+      if (savedAsDraft) finishSendingComposerDraft(projectId, initialPrompt, ok);
     });
   }, [location.state, location.pathname, projectId, eventsLoaded, navigate, startRun]);
 
@@ -833,9 +837,10 @@ export function WorkspacePage() {
 
   const runs = useMemo(() => buildTimeline(events), [events]);
   const latestRun = runs.length > 0 ? runs[runs.length - 1] : null;
-  const isRunning = Boolean(
-    localActiveRun || (latestRun && latestRun.status === "running")
-  );
+  const activeRunId =
+    localActiveRun?.run_id ?? (latestRun?.status === "running" ? latestRun.runId : null);
+  const isRunning = activeRunId !== null;
+  const stopping = isRunning && stoppingRunId === activeRunId;
   const latestRunStopped = !isRunning && latestRun?.status === "stopped";
 
   useEffect(() => {
@@ -957,6 +962,13 @@ export function WorkspacePage() {
     [versions]
   );
   const latestVersionN = sortedVersions[0]?.n ?? 0;
+  // A commit event can reach the preview before the matching project snapshot.
+  const currentVersionN = Math.max(
+    detail?.state?.current?.n ?? 0,
+    latestVersionN,
+    latestRun?.committedVersion ?? 0
+  );
+  const isHistoricalPreview = selectedVersionN !== null && selectedVersionN !== currentVersionN;
 
   // Determine whether Follow Agent is actively showing spec/code/verify right-hand canvas
   const followShowingCanvas = Boolean(
@@ -1000,21 +1012,21 @@ export function WorkspacePage() {
   }
 
   async function handleStop() {
-    if (!projectId || stopping) return;
-    setStopping(true);
+    if (!projectId || !activeRunId || stopping) return;
+    const projectGen = projectGenRef.current;
+    setStoppingRunId(activeRunId);
     try {
       await api.stopRun(projectId);
-      notify("已停止构建", "info");
     } catch (err) {
+      if (projectGenRef.current !== projectGen || terminalRunIdsRef.current.has(activeRunId)) return;
+      setStoppingRunId((prev) => (prev === activeRunId ? null : prev));
       notify(err instanceof Error ? err.message : "停止失败", "error");
-      setStopping(false);
     }
   }
 
   async function handleSendChat() {
     const text = draft.trim();
     if (!text || isRunning || sending) return;
-    setDraft("");
     const ok = await startRun({
       message: text,
       source: "chat",
@@ -1025,17 +1037,17 @@ export function WorkspacePage() {
         autoPlan: shouldAutoPlan(),
       }),
     });
-    if (!ok) {
-      setDraft((prev) => (prev ? prev : text));
-    }
+    finishSendingComposerDraft(projectId, draft, ok);
   }
 
   function handleComposerKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (
       e.key === "Enter" &&
       !e.shiftKey &&
+      !isRunning &&
       !isComposingRef.current &&
-      !e.nativeEvent.isComposing
+      !e.nativeEvent.isComposing &&
+      e.nativeEvent.keyCode !== 229
     ) {
       e.preventDefault();
       void handleSendChat();
@@ -1092,7 +1104,7 @@ export function WorkspacePage() {
   }
 
   async function handleFixError(err: ProbeError) {
-    if (isRunning || sending) return;
+    if (isRunning || sending || isHistoricalPreview) return;
     const message =
       err.kind === "compile"
         ? `修复编译/加载失败并补全缺失文件：${err.msg}`
@@ -1413,9 +1425,10 @@ export function WorkspacePage() {
                 <textarea
                   name="workspacePrompt"
                   aria-label="继续对话或修改应用"
+                  aria-describedby={isRunning ? "workspace-composer-hint" : undefined}
                   autoComplete="off"
                   value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
+                  onChange={(e) => saveComposerDraft(projectId, e.target.value)}
                   onKeyDown={handleComposerKeyDown}
                   onCompositionStart={() => {
                     isComposingRef.current = true;
@@ -1424,10 +1437,10 @@ export function WorkspacePage() {
                     isComposingRef.current = false;
                   }}
                   rows={2}
-                  disabled={isRunning || sending}
+                  disabled={sending && !isRunning}
                   placeholder={
                     isRunning
-                      ? "正在构建中…"
+                      ? "有不同的想法？请在此输入…"
                       : isWaitingPlanApproval
                         ? "如需大幅调整计划，在此输入修改意见，或点右侧「批准并开始构建」…"
                         : detail.state?.pending_clarify
@@ -1436,11 +1449,18 @@ export function WorkspacePage() {
                   }
                   className="w-full resize-none bg-transparent px-1 py-0.5 text-[13.5px] leading-relaxed text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 />
+                {isRunning && (
+                  <p id="workspace-composer-hint" className="px-1 text-[11px] text-[var(--color-text-muted)]">
+                    构建中，可先写下想法，完成后发送
+                  </p>
+                )}
                 <div className="mt-1.5 flex items-center justify-between gap-2 px-0.5">
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="shrink-0 text-[11px] text-[var(--color-text-muted)]">
-                      Enter 发送
-                    </span>
+                    {!isRunning && (
+                      <span className="shrink-0 text-[11px] text-[var(--color-text-muted)]">
+                        Enter 发送
+                      </span>
+                    )}
                     {versions.length === 0 && !isWaitingPlanApproval && (
                       <button
                         type="button"
@@ -1546,12 +1566,11 @@ export function WorkspacePage() {
                   <PreviewTab
                     projectId={projectId}
                     versionN={selectedVersionN}
-                    isHistorical={Boolean(
-                      selectedVersionN && latestVersionN > 0 && selectedVersionN !== latestVersionN
-                    )}
+                    isHistorical={isHistoricalPreview}
                     viewport={previewViewport}
                     refreshNonce={previewRefreshNonce}
                     isRunning={isRunning}
+                    runId={activeRunId ?? latestRun?.runId ?? null}
                     stopped={latestRunStopped}
                     followActive={followAgent}
                     onFixError={(err) => void handleFixError(err)}

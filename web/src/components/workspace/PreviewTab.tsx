@@ -13,6 +13,7 @@ import type {
   ProbeError,
   VersionDocTicketResponse,
 } from "../../types";
+import { useToast } from "../Toast";
 
 export interface PreviewTargetToken {
   gen: number;
@@ -40,6 +41,17 @@ export function buildPreviewFrameKey(
   gen: number
 ): string {
   return `${projectId}-${versionN ?? "none"}-${gen}`;
+}
+
+/** Runtime errors belong to one preview and one run. Ending that run keeps the same key. */
+export function buildPreviewRuntimeErrorKey(
+  projectId: string,
+  versionN: number | null,
+  runId: string | null,
+  refreshNonce: number,
+  reloadNonce: number
+): string {
+  return JSON.stringify([projectId, versionN, runId, refreshNonce, reloadNonce]);
 }
 
 /**
@@ -390,6 +402,8 @@ interface PreviewTabProps {
   viewport: "desktop" | "mobile";
   refreshNonce: number;
   isRunning: boolean;
+  /** Active run ID, or the latest run ID once it has ended. */
+  runId: string | null;
   /** Latest run was stopped by the user before producing a version. */
   stopped?: boolean;
   followActive?: boolean;
@@ -716,17 +730,27 @@ export function PreviewTab({
   viewport,
   refreshNonce,
   isRunning,
+  runId,
   stopped = false,
   followActive = false,
   onFixError,
   onDbMutated,
 }: PreviewTabProps) {
+  const { notify } = useToast();
   const [activeFrame, setActiveFrame] = useState<ActiveFrameState | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [runtimeErrors, setRuntimeErrors] = useState<ProbeError[]>([]);
   const [bridgeRevoked, setBridgeRevoked] = useState(false);
+
+  const errorKey = buildPreviewRuntimeErrorKey(projectId, versionN, runId, refreshNonce, reloadNonce);
+  const [runtimeErrorKey, setRuntimeErrorKey] = useState(errorKey);
+  if (runtimeErrorKey !== errorKey) {
+    // Clear before rendering so an old message cannot be repaired against the new target.
+    setRuntimeErrorKey(errorKey);
+    setRuntimeErrors([]);
+  }
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const dbAbortRef = useRef<(() => void) | null>(null);
@@ -757,7 +781,6 @@ export function PreviewTab({
 
     const token = guardRef.current.begin(projectId, versionN);
     setBridgeRevoked(false);
-    setRuntimeErrors([]);
     setLoadError(null);
     setActiveFrame(null);
 
@@ -917,6 +940,16 @@ export function PreviewTab({
   }, [frameGen, frameProjectId, frameVersionN, loadError]);
 
   const latestError = runtimeErrors.length > 0 ? runtimeErrors[runtimeErrors.length - 1] : null;
+
+  async function copyRuntimeError(message: string) {
+    try {
+      await navigator.clipboard.writeText(message);
+      notify("报错已复制", "success");
+    } catch {
+      notify("复制失败，可选中文本手动复制", "error");
+    }
+  }
+
   const activeToken: PreviewTargetToken | null = currentFrame
     ? {
         gen: currentFrame.gen,
@@ -1049,13 +1082,12 @@ export function PreviewTab({
       {/* Runtime Error Bar */}
       {latestError && (
         <div
-          role="alert"
           className="mt-2 shrink-0 rounded-xl border border-rose-500/30 bg-rose-950/70 px-3.5 py-2.5 shadow-xl"
         >
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex min-w-0 flex-1 items-start gap-2">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
-              <div className="min-w-0 flex-1">
+              <div role="alert" className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 text-xs font-medium text-rose-200">
                   <span>运行时报错</span>
                   {runtimeErrors.length > 1 && (
@@ -1069,25 +1101,32 @@ export function PreviewTab({
                     </code>
                   )}
                 </div>
-                <p
-                  className="mt-0.5 truncate font-mono text-xs text-rose-300/90"
-                  title={latestError.msg}
-                >
+                <p className="mt-0.5 truncate font-mono text-xs text-rose-300/90">
                   {latestError.msg}
                 </p>
               </div>
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
-              <button
-                type="button"
-                disabled={isRunning}
-                onClick={() => onFixError(latestError)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
-                交给 Alex 修复
-              </button>
+              {!isHistorical && (
+                <div className="flex flex-col items-end gap-0.5">
+                  <button
+                    type="button"
+                    disabled={isRunning}
+                    aria-describedby={isRunning ? "preview-fix-hint" : undefined}
+                    onClick={() => onFixError(latestError)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                    交给 Alex 修复
+                  </button>
+                  {isRunning && (
+                    <p id="preview-fix-hint" className="text-[11px] text-rose-300/90">
+                      构建完成后可修复
+                    </p>
+                  )}
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => setRuntimeErrors([])}
@@ -1099,6 +1138,26 @@ export function PreviewTab({
               </button>
             </div>
           </div>
+          <details className="group mt-1.5 text-xs text-rose-200">
+            <summary className="w-fit cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300">
+              <span className="group-open:hidden">查看报错全文</span>
+              <span className="hidden group-open:inline">收起报错全文</span>
+            </summary>
+            <pre
+              tabIndex={0}
+              aria-label="报错全文"
+              className="mt-1.5 max-h-[20vh] select-text overflow-auto rounded-md bg-black/25 p-2 font-mono whitespace-pre-wrap [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
+            >
+              {latestError.msg}
+            </pre>
+            <button
+              type="button"
+              onClick={() => void copyRuntimeError(latestError.msg)}
+              className="mt-1 rounded-md px-2 py-1 text-rose-200 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
+            >
+              复制报错
+            </button>
+          </details>
         </div>
       )}
     </div>

@@ -69,7 +69,9 @@ export function StageProgressBar({
             className="h-3.5 w-3.5 shrink-0 animate-spin text-[var(--color-accent-text)]"
             aria-hidden="true"
           />
-          <span className="text-xs font-medium text-[var(--color-text-primary)]">持续构建</span>
+          <span className="text-xs font-medium text-[var(--color-text-primary)]">
+            {stopping ? "正在停止…" : "持续构建"}
+          </span>
           {runningStage && (
             <span className="truncate text-[11px] tabular-nums text-[var(--color-text-secondary)]">
               · {runningStage.detail || runningStage.label}
@@ -85,7 +87,7 @@ export function StageProgressBar({
           <span className="font-mono text-[10px] tabular-nums text-[var(--color-text-muted)]">
             {Math.min(doneCount + 1, totalCount)}/{totalCount}
           </span>
-          <Tooltip content="停止当前构建" side="bottom">
+          <Tooltip content={stopping ? "正在停止…" : "停止当前构建"} side="bottom">
             <button
               type="button"
               disabled={stopping}

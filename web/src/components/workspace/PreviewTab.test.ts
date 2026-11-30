@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildPreviewFrameKey,
   buildPreviewLoadFixError,
+  buildPreviewRuntimeErrorKey,
   canOfferPreviewLoadFix,
   createPreviewBridgeSession,
   loadPreviewDocFrame,
@@ -477,6 +478,34 @@ describe("shouldSurfacePreviewError (runtime error banner filtering)", () => {
     expect(
       shouldSurfacePreviewError({ kind: "warning", msg: "React deprecation warning", line: 0, col: 0 })
     ).toBe(false);
+  });
+
+  it("keeps EvalError visible", () => {
+    expect(
+      shouldSurfacePreviewError({ kind: "error", msg: "EvalError: evaluation failed", line: 2, col: 4 })
+    ).toBe(true);
+  });
+});
+
+describe("preview runtime error scope", () => {
+  const original = buildPreviewRuntimeErrorKey("p_a", 1, "run_a", 0, 0);
+
+  it("clears errors when a different run starts, even if the version is unchanged", () => {
+    expect(buildPreviewRuntimeErrorKey("p_a", 1, "run_b", 0, 0)).not.toBe(original);
+  });
+
+  it("keeps errors when the same run finishes without replacing the preview", () => {
+    const activeRunId = "run_a";
+    const latestRunId = "run_a";
+    const afterFinish = buildPreviewRuntimeErrorKey("p_a", 1, latestRunId, 0, 0);
+    expect(afterFinish).toBe(buildPreviewRuntimeErrorKey("p_a", 1, activeRunId, 0, 0));
+  });
+
+  it("clears errors when the project, version, or preview reload changes", () => {
+    expect(buildPreviewRuntimeErrorKey("p_b", 1, "run_a", 0, 0)).not.toBe(original);
+    expect(buildPreviewRuntimeErrorKey("p_a", 2, "run_a", 0, 0)).not.toBe(original);
+    expect(buildPreviewRuntimeErrorKey("p_a", 1, "run_a", 1, 0)).not.toBe(original);
+    expect(buildPreviewRuntimeErrorKey("p_a", 1, "run_a", 0, 1)).not.toBe(original);
   });
 });
 
