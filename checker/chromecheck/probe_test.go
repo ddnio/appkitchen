@@ -28,20 +28,20 @@ func TestChromeProbeClassifiesDiagnostics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(20 * time.Second)
+	// Startup and each case get separate budgets, so adding cases never starves later ones.
 	select {
 	case <-instance.ready:
 		if instance.err != nil {
 			t.Fatal(instance.err)
 		}
-	case <-time.After(time.Until(deadline)):
+	case <-time.After(30 * time.Second):
 		t.Fatal("Chrome startup timed out")
 	}
 	tab, closeTab := chromedp.NewContext(instance.ctx)
 	defer closeTab()
-	ctx, cancel := context.WithDeadline(tab, deadline)
-	defer cancel()
-	if err := chromedp.Run(ctx, chromedp.Navigate(srv.URL+"/?mode=verify")); err != nil {
+	navCtx, cancelNav := context.WithTimeout(tab, 10*time.Second)
+	defer cancelNav()
+	if err := chromedp.Run(navCtx, chromedp.Navigate(srv.URL+"/?mode=verify")); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
@@ -78,6 +78,9 @@ func TestChromeProbeClassifiesDiagnostics(t *testing.T) {
 			void Promise.reject(error);`, "", "", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			// A case takes ~0.35s locally (mostly the 300ms quiet window).
+			ctx, cancel := context.WithTimeout(tab, 5*time.Second)
+			defer cancel()
 			html := "<!doctype html><html><head></head><body><p>Diagnostic fixture</p><script>" + tc.js + "</script></body></html>"
 			input, err := json.Marshal(engine.VerifyInput{HTML: html, Engine: engine.EngineReact, AppPrefix: "verify-" + tc.name, Limits: engine.DefaultLimits()})
 			if err != nil {

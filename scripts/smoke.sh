@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 echo "==> [1/5] Go tests (-race)"
-go test -race -p 2 ./...
+./scripts/go-test.sh
 
 echo "==> [2/5] Frontend TypeScript & Vitest"
 (cd web && npx tsc --noEmit && npm test -- --run)

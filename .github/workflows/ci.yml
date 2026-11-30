@@ -44,6 +44,6 @@ jobs:
       - name: Run Go test suite with race detector
         env:
           CHROME_NO_SANDBOX: "true"
-        run: go test -race -p 2 ./...
+        run: ./scripts/go-test.sh
       - name: Build server binary
         run: go build -o bin/appkitchen-server ./cmd/server
