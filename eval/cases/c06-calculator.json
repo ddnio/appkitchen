@@ -1,0 +1,115 @@
+{
+  "id": "c06-calculator",
+  "title": "标准四则计算器",
+  "notes": "覆盖真实按键加乘除四则运算与清零，以及第 2 轮新增持久化计算历史面板和清空历史按钮。",
+  "turns": [
+    {
+      "message": "做一个标准四则计算器：顶部有显示屏展示当前算式与计算结果，下方有数字按键 0 到 9、小数点「.」、运算符按键「+」「-」「×」「÷」、等号「=」和清零按键「C」，点击按键可完成准确的加减乘除运算。",
+      "expect_route": ["new_app"],
+      "golden": [
+        {
+          "id": "G1",
+          "desc": "验证按键加法运算 76 + 89 = 165",
+          "steps": [
+            { "op": "click", "target": { "role": "button", "text": "7" } },
+            { "op": "click", "target": { "role": "button", "text": "6" } },
+            { "op": "click", "target": { "role": "button", "text": "+" } },
+            { "op": "click", "target": { "role": "button", "text": "8" } },
+            { "op": "click", "target": { "role": "button", "text": "9" } },
+            { "op": "click", "target": { "role": "button", "text": "=" } },
+            { "op": "expect_text", "value": "165" },
+            { "op": "expect_no_error" }
+          ]
+        },
+        {
+          "id": "G2",
+          "desc": "验证清零键 C 清空输入后再执行乘法 9 × 8 = 72",
+          "steps": [
+            { "op": "click", "target": { "role": "button", "text": "9" } },
+            { "op": "click", "target": { "role": "button", "text": "5" } },
+            { "op": "expect_text", "value": "95" },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["C", "AC", "清零"] }
+            },
+            { "op": "expect_no_text", "value": "95" },
+            { "op": "click", "target": { "role": "button", "text": "9" } },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["×", "*", "x"] }
+            },
+            { "op": "click", "target": { "role": "button", "text": "8" } },
+            { "op": "click", "target": { "role": "button", "text": "=" } },
+            { "op": "expect_text", "value": "72" }
+          ]
+        },
+        {
+          "id": "G3",
+          "desc": "验证按键除法运算 84 ÷ 6 = 14",
+          "steps": [
+            { "op": "click", "target": { "role": "button", "text": "8" } },
+            { "op": "click", "target": { "role": "button", "text": "4" } },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["÷", "/"] }
+            },
+            { "op": "click", "target": { "role": "button", "text": "6" } },
+            { "op": "click", "target": { "role": "button", "text": "=" } },
+            { "op": "expect_text", "value": "14" },
+            { "op": "expect_no_error" }
+          ]
+        }
+      ]
+    },
+    {
+      "message": "新增「计算历史」面板：每次点击「=」得出结果后，自动将算式和结果记录到历史列表中并持久化保存（刷新页面后历史记录不丢失），并提供「清空历史」按钮一键清空所有历史记录（无需弹窗确认）。",
+      "expect_route": ["small_edit", "big_edit"],
+      "golden": [
+        {
+          "id": "G1",
+          "desc": "计算结果自动记入历史列表并在刷新后持久化保留",
+          "steps": [
+            { "op": "click", "target": { "role": "button", "text": "6" } },
+            { "op": "click", "target": { "role": "button", "text": "7" } },
+            { "op": "click", "target": { "role": "button", "text": "+" } },
+            { "op": "click", "target": { "role": "button", "text": "8" } },
+            { "op": "click", "target": { "role": "button", "text": "9" } },
+            { "op": "click", "target": { "role": "button", "text": "=" } },
+            { "op": "expect_text", "value": "156" },
+            { "op": "reload" },
+            { "op": "expect_text", "value": "156" },
+            { "op": "expect_no_error" }
+          ]
+        },
+        {
+          "id": "G2",
+          "desc": "点击清空历史后移除记录并在刷新后保持为空",
+          "steps": [
+            { "op": "click", "target": { "role": "button", "text": "9" } },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["×", "*", "x"] }
+            },
+            { "op": "click", "target": { "role": "button", "text": "7" } },
+            { "op": "click", "target": { "role": "button", "text": "=" } },
+            { "op": "reload" },
+            { "op": "expect_text", "value": "63" },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["C", "AC", "清零"] }
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["清空历史", "清除历史", "清空记录"]
+              }
+            },
+            { "op": "reload" },
+            { "op": "expect_no_text", "value": "63" }
+          ]
+        }
+      ]
+    }
+  ]
+}

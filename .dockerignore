@@ -1,0 +1,17 @@
+.git
+.notes
+.env
+.env.*
+!.env.example
+data
+backups
+bin
+results
+web/node_modules
+web/dist
+runtime/node_modules
+*.db
+*.db-wal
+*.db-shm
+*.key
+.DS_Store

@@ -1,0 +1,38 @@
+{
+  "id": "c10-vague-clarify",
+  "title": "模糊需求澄清",
+  "notes": "专测 clarify 路由：第 1 轮极度模糊的「帮我做个网站」应走 clarify，第 2 轮明确需求后退出 clarify 并渲染指定板块。",
+  "turns": [
+    {
+      "message": "帮我做个网站",
+      "expect_route": ["clarify"],
+      "golden": [
+        {
+          "id": "G1",
+          "desc": "模糊需求页面无报错且可见内容不少于 50 字",
+          "steps": [
+            { "op": "expect_no_error" },
+            { "op": "expect_visible_text_min", "chars": 50 }
+          ]
+        }
+      ]
+    },
+    {
+      "message": "我想要一个「慢时光咖啡馆」宣传主页：主标题显示「慢时光咖啡馆」，页面包含「招牌饮品」和「营业时间」两个展示板块，整体采用暖米色风格。",
+      "expect_route": ["new_app", "big_edit"],
+      "golden": [
+        {
+          "id": "G1",
+          "desc": "明确需求后正确渲染咖啡馆标题与核心展示板块",
+          "steps": [
+            { "op": "expect_no_error" },
+            { "op": "expect_visible_text_min", "chars": 50 },
+            { "op": "expect_text", "value": "慢时光咖啡馆" },
+            { "op": "expect_text", "value": "招牌饮品" },
+            { "op": "expect_text", "value": "营业时间" }
+          ]
+        }
+      ]
+    }
+  ]
+}

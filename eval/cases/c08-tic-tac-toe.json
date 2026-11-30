@@ -1,0 +1,146 @@
+{
+  "id": "c08-tic-tac-toe",
+  "title": "井字棋小游戏",
+  "notes": "确定性点击互动游戏：3x3 井字棋交替落子、胜负判定、重新开始，以及第 2 轮持久化计分板和清空战绩。",
+  "turns": [
+    {
+      "message": "做一个井字棋双人对战小游戏：3×3 棋盘的 9 个格子均做成按钮（初始为空白，按行从左到右给按钮设置 aria-label 为「格子1」到「格子9」）；默认 X 先手，点击空格交替落子 X 和 O 并显示当前回合，自动判断胜负（显示「X 获胜」「O 获胜」或「平局」），并提供「重新开始」按钮清空棋盘。",
+      "expect_route": ["new_app"],
+      "golden": [
+        {
+          "id": "G1",
+          "desc": "点击空格交替落子并触发 X 三连获胜判定",
+          "steps": [
+            { "op": "snapshot_text", "name": "s0" },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["格子1", "格子 1"] }
+            },
+            { "op": "expect_text_changed", "from": "s0" },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["格子4", "格子 4"] }
+            },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["格子2", "格子 2"] }
+            },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["格子5", "格子 5"] }
+            },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["格子3", "格子 3"] }
+            },
+            {
+              "op": "expect_text",
+              "value": ["X 获胜", "X获胜", "X 赢", "X赢"]
+            },
+            { "op": "expect_no_error" }
+          ]
+        },
+        {
+          "id": "G2",
+          "desc": "落子后点击重新开始清空棋盘并重置状态",
+          "steps": [
+            { "op": "snapshot_text", "name": "empty0" },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["格子1", "格子 1"] }
+            },
+            { "op": "expect_text_changed", "from": "empty0" },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["格子5", "格子 5"] }
+            },
+            { "op": "snapshot_text", "name": "played" },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["重新开始", "重开", "重置"] }
+            },
+            { "op": "expect_text_changed", "from": "played" },
+            { "op": "expect_no_error" }
+          ]
+        }
+      ]
+    },
+    {
+      "message": "新增战绩计分板：统计并持久化保存「X 胜场」「O 胜场」「平局」次数（刷新页面后战绩不丢失），并提供「清空战绩」按钮直接将三项计数归零（无需弹窗确认）。",
+      "expect_route": ["small_edit", "big_edit"],
+      "golden": [
+        {
+          "id": "G1",
+          "desc": "X 获胜后计分板计数增加且刷新页面后持久化保留",
+          "steps": [
+            { "op": "snapshot_text", "name": "s0" },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["格子1", "格子 1"] }
+            },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["格子4", "格子 4"] }
+            },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["格子2", "格子 2"] }
+            },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["格子5", "格子 5"] }
+            },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["格子3", "格子 3"] }
+            },
+            {
+              "op": "expect_text",
+              "value": ["X 获胜", "X获胜", "X 赢", "X赢"]
+            },
+            { "op": "reload" },
+            { "op": "expect_text_changed", "from": "s0" },
+            { "op": "expect_text", "value": "1" }
+          ]
+        },
+        {
+          "id": "G2",
+          "desc": "点击清空战绩按钮将持久化的计分板归零",
+          "steps": [
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["格子1", "格子 1"] }
+            },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["格子4", "格子 4"] }
+            },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["格子2", "格子 2"] }
+            },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["格子5", "格子 5"] }
+            },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["格子3", "格子 3"] }
+            },
+            { "op": "reload" },
+            { "op": "snapshot_text", "name": "s_persisted" },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["清空战绩", "重置战绩", "清零战绩"]
+              }
+            },
+            { "op": "expect_text_changed", "from": "s_persisted" },
+            { "op": "expect_no_error" }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Name}}</title>
+<meta name="description" content="{{.Summary}}">
+<meta property="og:title" content="{{.Name}}">
+<meta property="og:description" content="{{.Summary}}">
+<meta property="og:type" content="website">
+{{if .CanonicalURL}}<meta property="og:url" content="{{.CanonicalURL}}">
+<link rel="canonical" href="{{.CanonicalURL}}">
+{{end}}{{if .OGImageURL}}<meta property="og:image" content="{{.OGImageURL}}">
+{{end}}<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{.Name}}">
+<meta name="twitter:description" content="{{.Summary}}">
+{{if .OGImageURL}}<meta name="twitter:image" content="{{.OGImageURL}}">
+{{end}}<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  iframe { display: block; width: 100%; height: 100%; border: 0; }
+  aside { position: fixed; right: 16px; bottom: 16px; z-index: 10; text-align: right; color: #f5f5f5; font: 12.5px/1.2 "Inter", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", system-ui, -apple-system, sans-serif; }
+  [hidden] { display: none !important; }
+  .pill, .dot {
+    background: rgba(17, 17, 17, 0.88);
+    color: #f5f5f5;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  }
+  .pill { display: inline-flex; align-items: center; gap: 2px; border-radius: 999px; padding: 3px 5px 3px 4px; }
+  .pill button { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  .home-btn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 999px; color: #d4d4d4; text-decoration: none; cursor: pointer; transition: background .15s, color .15s; }
+  .home-btn:hover { background: rgba(255, 255, 255, 0.08); color: #f5f5f5; }
+  .divider { width: 1px; height: 14px; background: rgba(255, 255, 255, 0.14); margin: 0 2px; flex: none; }
+  .clone-btn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 999px; color: #f5f5f5; transition: background .15s; }
+  .clone-btn:hover { background: rgba(255, 255, 255, 0.1); }
+  .clone-btn:disabled { cursor: wait; opacity: .65; }
+  .icon-btn { width: 22px; height: 22px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; color: rgba(245, 245, 245, 0.65); font-size: 14px; line-height: 1; transition: background .15s, color .15s; }
+  .icon-btn:hover { background: rgba(255, 255, 255, 0.12); color: #ffffff; }
+  .dot { width: 28px; height: 28px; padding: 0; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: inherit; font: inherit; opacity: .82; transition: opacity .15s, transform .15s; }
+  .dot:hover { opacity: 1; transform: scale(1.06); }
+  .mark { width: 7px; height: 7px; border-radius: 999px; background: #f5f5f5; flex: none; }
+  button:focus-visible, a:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
+  p { margin: 0 0 6px; color: #fecdd3; background: rgba(136, 19, 55, 0.92); border: 1px solid rgba(251, 113, 133, 0.35); border-radius: 8px; font-size: 12px; }
+  p:empty { display: none; }
+  p:not(:empty) { padding: 5px 9px; }
+</style>
+</head>
+<body>
+<iframe id="app" title="{{.Name}}" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-pointer-lock allow-downloads allow-modals" allow="fullscreen; gamepad; autoplay; clipboard-write"></iframe>
+{{if not .Embedded}}<aside>
+  <p id="status" role="status"></p>
+  <div id="pill" class="pill">
+    <a id="home-link" href="/" class="home-btn">← AppKitchen</a>
+    <span class="divider" aria-hidden="true"></span>
+    <button id="clone" type="button" class="clone-btn">复制一份来改</button>
+    <button id="collapse" type="button" class="icon-btn" aria-label="收起徽章" title="收起">×</button>
+  </div>
+  <button id="expand" type="button" class="dot" aria-label="展开 AppKitchen 徽章" title="AppKitchen · 点击展开" hidden><span class="mark" aria-hidden="true"></span></button>
+</aside>
+{{end}}<script src="/atoms-host.js"></script>
+<script>
+  const frame = document.querySelector("#app");
+  const appID = {{.AppID}};
+  const projectID = {{.ID}};
+  // The capability is revoked on unload and scoped to the frame's current document.
+  AtomsHost.attach(frame, { appID });
+{{if not .Embedded}}
+  const pill = document.querySelector("#pill");
+  const collapse = document.querySelector("#collapse");
+  const expand = document.querySelector("#expand");
+  if (pill && collapse && expand) {
+    collapse.addEventListener("click", () => { pill.hidden = true; expand.hidden = false; });
+    expand.addEventListener("click", () => { pill.hidden = false; expand.hidden = true; });
+  }
+
+  const clone = document.querySelector("#clone");
+  if (clone) {
+    clone.addEventListener("click", async () => {
+      const status = document.querySelector("#status");
+      clone.disabled = true;
+      if (status) status.textContent = "";
+      try {
+        const headers = { "Content-Type": "application/json" };
+        let owner = "";
+        try {
+          const key = "appkitchen_owner_id";
+          owner = localStorage.getItem(key) || "";
+          if (!owner) {
+            const random = crypto.getRandomValues(new Uint8Array(8));
+            owner = "own_" + Array.from(random, n => n.toString(16).padStart(2, "0")).join("");
+            localStorage.setItem(key, owner);
+          }
+        } catch (_) {}
+        if (owner) headers["X-Owner"] = owner;
+        const response = await fetch("/api/projects/" + encodeURIComponent(projectID) + "/clone", {
+          method: "POST",
+          credentials: "same-origin",
+          headers,
+          body: "{}"
+        });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error || "复制失败");
+        location.assign("/p/" + encodeURIComponent(body.project.id));
+      } catch (error) {
+        if (status) status.textContent = error.message;
+        clone.disabled = false;
+      }
+    });
+  }
+{{end}}
+  frame.src = {{.DocURL}};
+</script>
+</body>
+</html>

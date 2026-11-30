@@ -1,0 +1,29 @@
+# Local research notes, screenshots, recordings, and test specs (never push to public repo)
+/.notes/
+
+# Env & secrets
+.env
+.env.local
+.env.*.local
+
+# Databases & backups
+*.db
+*.db-wal
+*.db-shm
+*.key
+/data/
+/backups/
+
+# Build & dependencies
+node_modules/
+dist/
+build/
+/bin/
+
+# OS & editor
+.DS_Store
+.vscode/
+.idea/
+
+# Eval run outputs
+/results/

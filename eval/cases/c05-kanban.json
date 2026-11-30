@@ -1,0 +1,205 @@
+{
+  "id": "c05-kanban",
+  "title": "三列任务看板",
+  "notes": "覆盖待办/进行中/已完成三列展示、新增卡片、状态流转与持久化，以及第 2 轮新增优先级字段、优先级筛选与关键词搜索。",
+  "turns": [
+    {
+      "message": "做一个三列任务看板应用，包含「待办」「进行中」「已完成」三列；顶部提供「任务标题」输入框和「添加任务」按钮（默认加入「待办」列）；每张卡片提供「下一阶段」按钮，点击可将卡片从「待办」移到「进行中」或从「进行中」移到「已完成」，所有卡片和状态持久化保存（刷新页面不丢失）。",
+      "expect_route": ["new_app"],
+      "golden": [
+        {
+          "id": "G1",
+          "desc": "展示三列看板并支持新增任务卡片且刷新持久化",
+          "steps": [
+            { "op": "expect_text", "value": "待办" },
+            { "op": "expect_text", "value": "进行中" },
+            { "op": "expect_text", "value": "已完成" },
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "任务标题" },
+                  { "label": "任务标题" },
+                  { "role": "textbox", "nth": 0 }
+                ]
+              },
+              "value": "金标看板K1"
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["添加任务", "新增任务", "添加", "创建"]
+              }
+            },
+            { "op": "expect_text", "value": "金标看板K1" },
+            { "op": "reload" },
+            { "op": "expect_text", "value": "金标看板K1" },
+            { "op": "expect_no_error" }
+          ]
+        },
+        {
+          "id": "G2",
+          "desc": "点击下一阶段推动卡片流转并在刷新后保持新状态",
+          "steps": [
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "任务标题" },
+                  { "label": "任务标题" },
+                  { "role": "textbox", "nth": 0 }
+                ]
+              },
+              "value": "金标流转K2"
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["添加任务", "新增任务", "添加", "创建"]
+              }
+            },
+            { "op": "expect_text", "value": "金标流转K2" },
+            { "op": "snapshot_text", "name": "before_move" },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["下一阶段", "移至下一列", "开始处理", "推进"],
+                "nth": 0
+              }
+            },
+            { "op": "expect_text_changed", "from": "before_move" },
+            { "op": "reload" },
+            { "op": "expect_text_changed", "from": "before_move" },
+            { "op": "expect_text", "value": "金标流转K2" },
+            { "op": "expect_no_error" }
+          ]
+        }
+      ]
+    },
+    {
+      "message": "升级看板支持优先级与筛选搜索：1）在顶部添加任务区增加「优先级」下拉框（选项：高、中、低，默认选中「中」，不修改也可直接提交），卡片显示对应优先级并持久化保存；2）在添加任务区下方新增筛选栏，包含「全部优先级」「高」「中」「低」筛选按钮和「关键词搜索」输入框，支持按优先级和关键词实时过滤三列中的卡片。",
+      "expect_route": ["big_edit"],
+      "golden": [
+        {
+          "id": "G1",
+          "desc": "新增高优先级任务并持久化且按优先级筛选生效",
+          "steps": [
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "任务标题" },
+                  { "label": "任务标题" },
+                  { "role": "textbox", "nth": 0 }
+                ]
+              },
+              "value": "金标紧急P1"
+            },
+            {
+              "op": "select",
+              "target": {
+                "any_of": [
+                  { "role": "select", "label": "优先级" },
+                  { "role": "select" }
+                ]
+              },
+              "value": "高"
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["添加任务", "新增任务", "添加", "创建"]
+              }
+            },
+            { "op": "expect_text", "value": "金标紧急P1" },
+            { "op": "reload" },
+            { "op": "expect_text", "value": "金标紧急P1" },
+            {
+              "op": "click",
+              "target": {
+                "any_of": [
+                  { "role": "button", "text": "低" },
+                  { "role": "any", "text": "低" }
+                ]
+              }
+            },
+            { "op": "expect_no_text", "value": "金标紧急P1" },
+            {
+              "op": "click",
+              "target": {
+                "any_of": [
+                  { "role": "button", "text": "高" },
+                  { "role": "any", "text": "高" }
+                ]
+              }
+            },
+            { "op": "expect_text", "value": "金标紧急P1" }
+          ]
+        },
+        {
+          "id": "G2",
+          "desc": "通过关键词搜索框过滤显示匹配的任务卡片",
+          "steps": [
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "任务标题" },
+                  { "label": "任务标题" },
+                  { "role": "textbox", "nth": 0 }
+                ]
+              },
+              "value": "金标火箭R1"
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["添加任务", "新增任务", "添加", "创建"]
+              }
+            },
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "任务标题" },
+                  { "label": "任务标题" },
+                  { "role": "textbox", "nth": 0 }
+                ]
+              },
+              "value": "金标潜艇S2"
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["添加任务", "新增任务", "添加", "创建"]
+              }
+            },
+            { "op": "expect_text", "value": "金标火箭R1" },
+            { "op": "expect_text", "value": "金标潜艇S2" },
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "关键词" },
+                  { "placeholder": "搜索" },
+                  { "label": "关键词" },
+                  { "role": "textbox", "nth": 1 }
+                ]
+              },
+              "value": "金标火箭R1"
+            },
+            { "op": "expect_text", "value": "金标火箭R1" },
+            { "op": "expect_no_text", "value": "金标潜艇S2" },
+            { "op": "expect_no_error" }
+          ]
+        }
+      ]
+    }
+  ]
+}

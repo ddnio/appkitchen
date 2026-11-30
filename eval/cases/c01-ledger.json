@@ -1,0 +1,324 @@
+{
+  "id": "c01-ledger",
+  "title": "个人记账本",
+  "notes": "覆盖 CRUD、分类统计、刷新持久化，以及第 2 轮无确认弹窗删除并同步更新统计与持久化。",
+  "turns": [
+    {
+      "message": "做一个个人记账本应用：包含「金额」数字输入框、「分类」下拉框（选项：餐饮、交通、购物，默认选中「餐饮」）、「备注」输入框和「记一笔」按钮；提交后在下方展示账单列表、总支出金额和各分类汇总统计，所有记录持久化保存（刷新页面不丢失）。",
+      "expect_route": ["new_app"],
+      "golden": [
+        {
+          "id": "G1",
+          "desc": "新增一笔账单并在页面展示备注、金额与分类",
+          "steps": [
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "金额" },
+                  { "label": "金额" },
+                  { "role": "number" }
+                ]
+              },
+              "value": "88"
+            },
+            {
+              "op": "select",
+              "target": {
+                "any_of": [
+                  { "role": "select", "label": "分类" },
+                  { "role": "select" }
+                ]
+              },
+              "value": "餐饮"
+            },
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "备注" },
+                  { "label": "备注" },
+                  { "role": "textbox" }
+                ]
+              },
+              "value": "金标午餐A1"
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["记一笔", "添加", "新增", "保存"]
+              }
+            },
+            { "op": "expect_text", "value": "金标午餐A1" },
+            { "op": "expect_text", "value": "88" },
+            { "op": "expect_text", "value": "餐饮" },
+            { "op": "expect_no_error" }
+          ]
+        },
+        {
+          "id": "G2",
+          "desc": "账单记录刷新页面后持久化保留",
+          "steps": [
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "金额" },
+                  { "label": "金额" },
+                  { "role": "number" }
+                ]
+              },
+              "value": "125"
+            },
+            {
+              "op": "select",
+              "target": {
+                "any_of": [
+                  { "role": "select", "label": "分类" },
+                  { "role": "select" }
+                ]
+              },
+              "value": "交通"
+            },
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "备注" },
+                  { "label": "备注" },
+                  { "role": "textbox" }
+                ]
+              },
+              "value": "金标持久B2"
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["记一笔", "添加", "新增", "保存"]
+              }
+            },
+            { "op": "expect_text", "value": "金标持久B2" },
+            { "op": "reload" },
+            { "op": "expect_text", "value": "金标持久B2" },
+            { "op": "expect_text", "value": "125" },
+            { "op": "expect_no_error" }
+          ]
+        },
+        {
+          "id": "G3",
+          "desc": "连续记录两笔不同分类账单均保留在列表中",
+          "steps": [
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "金额" },
+                  { "label": "金额" },
+                  { "role": "number" }
+                ]
+              },
+              "value": "36"
+            },
+            {
+              "op": "select",
+              "target": {
+                "any_of": [
+                  { "role": "select", "label": "分类" },
+                  { "role": "select" }
+                ]
+              },
+              "value": "购物"
+            },
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "备注" },
+                  { "label": "备注" },
+                  { "role": "textbox" }
+                ]
+              },
+              "value": "金标购物C1"
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["记一笔", "添加", "新增", "保存"]
+              }
+            },
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "金额" },
+                  { "label": "金额" },
+                  { "role": "number" }
+                ]
+              },
+              "value": "64"
+            },
+            {
+              "op": "select",
+              "target": {
+                "any_of": [
+                  { "role": "select", "label": "分类" },
+                  { "role": "select" }
+                ]
+              },
+              "value": "交通"
+            },
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "备注" },
+                  { "label": "备注" },
+                  { "role": "textbox" }
+                ]
+              },
+              "value": "金标交通C2"
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["记一笔", "添加", "新增", "保存"]
+              }
+            },
+            { "op": "expect_text", "value": "金标购物C1" },
+            { "op": "expect_text", "value": "金标交通C2" }
+          ]
+        }
+      ]
+    },
+    {
+      "message": "给每条账单记录增加一个「删除」按钮，点击即可直接删除该条账单（无需弹窗确认），同时自动重新计算总支出、更新分类统计并持久化保存。",
+      "expect_route": ["small_edit"],
+      "golden": [
+        {
+          "id": "G1",
+          "desc": "点击删除按钮移除账单条目并在刷新后保持删除",
+          "steps": [
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "金额" },
+                  { "label": "金额" },
+                  { "role": "number" }
+                ]
+              },
+              "value": "77"
+            },
+            {
+              "op": "select",
+              "target": {
+                "any_of": [
+                  { "role": "select", "label": "分类" },
+                  { "role": "select" }
+                ]
+              },
+              "value": "餐饮"
+            },
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "备注" },
+                  { "label": "备注" },
+                  { "role": "textbox" }
+                ]
+              },
+              "value": "金标待删D1"
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["记一笔", "添加", "新增", "保存"]
+              }
+            },
+            { "op": "expect_text", "value": "金标待删D1" },
+            {
+              "op": "snapshot_count",
+              "name": "del_before",
+              "target": { "role": "button", "text": ["删除", "移除"] }
+            },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["删除", "移除"], "nth": 0 }
+            },
+            {
+              "op": "expect_count_delta",
+              "target": { "role": "button", "text": ["删除", "移除"] },
+              "from": "del_before",
+              "delta": -1
+            },
+            { "op": "reload" },
+            {
+              "op": "expect_count_delta",
+              "target": { "role": "button", "text": ["删除", "移除"] },
+              "from": "del_before",
+              "delta": -1
+            }
+          ]
+        },
+        {
+          "id": "G2",
+          "desc": "删除账单后页面展示的列表与统计随之变化",
+          "steps": [
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "金额" },
+                  { "label": "金额" },
+                  { "role": "number" }
+                ]
+              },
+              "value": "95"
+            },
+            {
+              "op": "select",
+              "target": {
+                "any_of": [
+                  { "role": "select", "label": "分类" },
+                  { "role": "select" }
+                ]
+              },
+              "value": "购物"
+            },
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "备注" },
+                  { "label": "备注" },
+                  { "role": "textbox" }
+                ]
+              },
+              "value": "金标更新D2"
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["记一笔", "添加", "新增", "保存"]
+              }
+            },
+            { "op": "snapshot_text", "name": "before_del" },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["删除", "移除"], "nth": 0 }
+            },
+            { "op": "expect_text_changed", "from": "before_del" },
+            { "op": "expect_no_error" }
+          ]
+        }
+      ]
+    }
+  ]
+}

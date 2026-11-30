@@ -1,0 +1,42 @@
+services:
+  appkitchen:
+    build: .
+    image: appkitchen:local
+    restart: unless-stopped
+    # Bind to loopback by default so reverse proxies (Nginx/Caddy) remain the sole public ingress
+    # and TRUSTED_PROXIES cannot be spoofed directly from the internet.
+    ports:
+      - "127.0.0.1:8080:8080"
+    env_file:
+      - .env
+    # Linux hosts: pre-create ./data owned by container UID/GID 10001 before first boot:
+    #   sudo install -d -m 0700 -o 10001 -g 10001 ./data
+    # Migrating existing host data:
+    #   sudo chown -R 10001:10001 ./data
+    volumes:
+      - ./data:/data
+    # Chromium headless verification benefits from extra /dev/shm
+    shm_size: "512m"
+    security_opt:
+      - "no-new-privileges:true"
+    cap_drop:
+      - "ALL"
+    pids_limit: 512
+    mem_limit: 2560m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+    # After starting, create your first admin account (note -T for stdin piping):
+    #   printf '%s\n' 'YourStrongPassword' | docker compose exec -T appkitchen /app/bin/appkitchen-server admin create --data /data/appkitchen.db --email admin@example.com --name Admin --password-stdin
+    # Optional: import exported showcase bundles placed in ./data/showcase:
+    #   docker compose exec -T appkitchen /app/bin/appkitchen-server showcase import --data /data/appkitchen.db --from /data/showcase
+
+# Fixed bridge subnet so host reverse proxies arrive from a deterministic gateway IP (172.30.0.1).
+# Match this with TRUSTED_PROXIES=172.30.0.1 in .env.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24

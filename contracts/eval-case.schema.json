@@ -1,0 +1,228 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "appkitchen/eval-case.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "title", "turns"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^c(0[1-9]|10)-[a-z0-9-]{2,30}$" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 30 },
+    "notes": { "type": "string", "maxLength": 500 },
+    "turns": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "$ref": "#/$defs/turn" }
+    }
+  },
+  "$defs": {
+    "turn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message", "expect_route", "golden"],
+      "properties": {
+        "message": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "expect_route": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["new_app", "small_edit", "big_edit", "clarify"] }
+        },
+        "golden": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/check" }
+        }
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "desc", "steps"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^G[1-9]$" },
+        "desc": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/step" }
+        }
+      }
+    },
+    "text": {
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      ]
+    },
+    "simpleTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "role": {
+          "enum": ["button", "textbox", "number", "date", "select", "checkbox", "link", "any"]
+        },
+        "text": { "$ref": "#/$defs/text" },
+        "placeholder": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "nth": { "type": "integer", "minimum": 0, "maximum": 20 }
+      }
+    },
+    "target": {
+      "oneOf": [
+        { "$ref": "#/$defs/simpleTarget" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["any_of"],
+          "properties": {
+            "any_of": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 4,
+              "items": { "$ref": "#/$defs/simpleTarget" }
+            }
+          }
+        }
+      ]
+    },
+    "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,15}$" },
+    "step": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "target", "value"],
+          "properties": {
+            "op": { "const": "fill" },
+            "target": { "$ref": "#/$defs/target" },
+            "value": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "target", "value"],
+          "properties": {
+            "op": { "const": "select" },
+            "target": { "$ref": "#/$defs/target" },
+            "value": { "type": "string", "minLength": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "target"],
+          "properties": {
+            "op": { "enum": ["check", "click", "press_enter", "expect_exists", "expect_not_exists"] },
+            "target": { "$ref": "#/$defs/target" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "ms"],
+          "properties": {
+            "op": { "const": "wait" },
+            "ms": { "type": "integer", "minimum": 50, "maximum": 2000 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op"],
+          "properties": {
+            "op": { "enum": ["reload", "expect_no_error"] }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "name", "target"],
+          "properties": {
+            "op": { "const": "snapshot_count" },
+            "name": { "$ref": "#/$defs/name" },
+            "target": { "$ref": "#/$defs/target" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "name"],
+          "properties": {
+            "op": { "const": "snapshot_text" },
+            "name": { "$ref": "#/$defs/name" },
+            "target": { "$ref": "#/$defs/target" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "value"],
+          "properties": {
+            "op": { "const": "expect_text" },
+            "value": { "$ref": "#/$defs/text" },
+            "target": { "$ref": "#/$defs/target" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "value"],
+          "properties": {
+            "op": { "const": "expect_no_text" },
+            "value": { "type": "string", "minLength": 1 },
+            "target": { "$ref": "#/$defs/target" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "target", "eq"],
+          "properties": {
+            "op": { "const": "expect_count" },
+            "target": { "$ref": "#/$defs/target" },
+            "eq": { "type": "integer", "minimum": 0 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "target", "from", "delta"],
+          "properties": {
+            "op": { "const": "expect_count_delta" },
+            "target": { "$ref": "#/$defs/target" },
+            "from": { "$ref": "#/$defs/name" },
+            "delta": { "type": "integer" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "from"],
+          "properties": {
+            "op": { "const": "expect_text_changed" },
+            "from": { "$ref": "#/$defs/name" },
+            "target": { "$ref": "#/$defs/target" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "chars"],
+          "properties": {
+            "op": { "const": "expect_visible_text_min" },
+            "chars": { "type": "integer", "minimum": 1, "maximum": 500 }
+          }
+        }
+      ]
+    }
+  }
+}

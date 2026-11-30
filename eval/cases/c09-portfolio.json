@@ -1,0 +1,140 @@
+{
+  "id": "c09-portfolio",
+  "title": "个人主页与作品集",
+  "notes": "覆盖展示型个人主页、作品分类标签页切换、留言板持久化，以及第 2 轮深色/浅色主题切换并持久化。",
+  "turns": [
+    {
+      "message": "做一个独立开发者的个人主页与作品集：顶部展示个人简介；作品集区域提供「全部」「Web 应用」「效率工具」三个分类标签按钮，默认展示全部作品，点击标签可切换筛选不同分类作品（每个分类至少 2 个不同作品）；底部提供访客留言板，包含「昵称」输入框、「留言内容」输入框和「发布留言」按钮，留言持久化保存（刷新不丢失）。",
+      "expect_route": ["new_app"],
+      "golden": [
+        {
+          "id": "G1",
+          "desc": "切换作品集分类标签正常过滤展示不同作品",
+          "steps": [
+            { "op": "expect_visible_text_min", "chars": 60 },
+            { "op": "snapshot_text", "name": "all_works" },
+            {
+              "op": "click",
+              "target": {
+                "any_of": [
+                  { "role": "button", "text": ["Web 应用", "Web应用"] },
+                  { "role": "any", "text": ["Web 应用", "Web应用"] }
+                ]
+              }
+            },
+            { "op": "expect_text_changed", "from": "all_works" },
+            { "op": "snapshot_text", "name": "web_works" },
+            {
+              "op": "click",
+              "target": {
+                "any_of": [
+                  { "role": "button", "text": "效率工具" },
+                  { "role": "any", "text": "效率工具" }
+                ]
+              }
+            },
+            { "op": "expect_text_changed", "from": "web_works" },
+            { "op": "expect_no_error" }
+          ]
+        },
+        {
+          "id": "G2",
+          "desc": "访客留言提交后立即展示并在刷新页面后持久化保留",
+          "steps": [
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "昵称" },
+                  { "label": "昵称" },
+                  { "role": "textbox", "nth": 0 }
+                ]
+              },
+              "value": "金标访客N9"
+            },
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "留言" },
+                  { "label": "留言" },
+                  { "role": "textbox", "nth": 1 }
+                ]
+              },
+              "value": "金标好评内容M9"
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["发布留言", "提交留言", "发送"]
+              }
+            },
+            { "op": "expect_text", "value": "金标访客N9" },
+            { "op": "expect_text", "value": "金标好评内容M9" },
+            { "op": "reload" },
+            { "op": "expect_text", "value": "金标访客N9" },
+            { "op": "expect_text", "value": "金标好评内容M9" },
+            { "op": "expect_no_error" }
+          ]
+        }
+      ]
+    },
+    {
+      "message": "在页面右上角新增一个主题切换按钮：默认浅色模式时按钮显示「深色模式」，点击后切换为深色主题并将按钮文字改为「浅色模式」，再次点击可切回浅色主题，主题偏好需持久化保存（刷新页面后保持当前主题）。",
+      "expect_route": ["small_edit"],
+      "golden": [
+        {
+          "id": "G1",
+          "desc": "切换深色模式后刷新持久化且可切回浅色模式",
+          "steps": [
+            {
+              "op": "expect_exists",
+              "target": {
+                "role": "button",
+                "text": ["深色模式", "暗色模式", "夜间模式"]
+              }
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["深色模式", "暗色模式", "夜间模式"]
+              }
+            },
+            {
+              "op": "expect_exists",
+              "target": {
+                "role": "button",
+                "text": ["浅色模式", "亮色模式", "日间模式"]
+              }
+            },
+            { "op": "reload" },
+            {
+              "op": "expect_exists",
+              "target": {
+                "role": "button",
+                "text": ["浅色模式", "亮色模式", "日间模式"]
+              }
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["浅色模式", "亮色模式", "日间模式"]
+              }
+            },
+            {
+              "op": "expect_exists",
+              "target": {
+                "role": "button",
+                "text": ["深色模式", "暗色模式", "夜间模式"]
+              }
+            },
+            { "op": "expect_no_error" }
+          ]
+        }
+      ]
+    }
+  ]
+}

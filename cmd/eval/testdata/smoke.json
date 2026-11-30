@@ -1,0 +1,30 @@
+{
+  "id": "c01-fixture",
+  "title": "待办清单冒烟",
+  "notes": "独立的假模型评测样例",
+  "turns": [
+    {
+      "message": "做一个待办清单，可填写「要做什么？」并点「添加」，刷新后待办仍然可见。",
+      "expect_route": ["new_app"],
+      "golden": [
+        {
+          "id": "G1",
+          "desc": "添加后刷新仍然有记录",
+          "steps": [
+            {"op": "fill", "target": {"placeholder": "要做什么？"}, "value": "冒烟待办Z1"},
+            {"op": "click", "target": {"role": "button", "text": "添加"}},
+            {"op": "reload"},
+            {"op": "expect_count", "target": {"role": "any", "text": "冒烟待办Z1"}, "eq": 1}
+          ]
+        }
+      ]
+    },
+    {
+      "message": "把待办清单标题改成「今日待办清单」。",
+      "expect_route": ["small_edit"],
+      "golden": [
+        {"id": "G1", "desc": "展示新标题", "steps": [{"op": "expect_text", "value": "今日待办清单"}]}
+      ]
+    }
+  ]
+}

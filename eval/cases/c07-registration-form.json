@@ -1,0 +1,321 @@
+{
+  "id": "c07-registration-form",
+  "title": "活动报名收集",
+  "notes": "覆盖多字段报名表单提交与持久化，以及第 2 轮大改新增选填字段、审核状态流转与按状态筛选。",
+  "turns": [
+    {
+      "message": "做一个活动报名表单收集应用：表单包含「姓名」输入框、「邮箱」输入框、「参与方式」下拉框（选项：线下参会、线上直播，默认选中「线下参会」）和「提交报名」按钮；提交后将报名信息展示在下方已报名列表中，支持持久化保存（刷新页面不丢失）。",
+      "expect_route": ["new_app"],
+      "golden": [
+        {
+          "id": "G1",
+          "desc": "填写多字段报名表提交并在列表中完整展示",
+          "steps": [
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "姓名" },
+                  { "label": "姓名" },
+                  { "role": "textbox", "nth": 0 }
+                ]
+              },
+              "value": "金标学员Z1"
+            },
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "邮箱" },
+                  { "label": "邮箱" },
+                  { "role": "textbox", "nth": 1 }
+                ]
+              },
+              "value": "z1@example.com"
+            },
+            {
+              "op": "select",
+              "target": {
+                "any_of": [
+                  { "role": "select", "label": "参与方式" },
+                  { "role": "select" }
+                ]
+              },
+              "value": "线上直播"
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["提交报名", "提交", "报名"]
+              }
+            },
+            { "op": "expect_text", "value": "金标学员Z1" },
+            { "op": "expect_text", "value": "z1@example.com" },
+            { "op": "expect_text", "value": "线上直播" },
+            { "op": "expect_no_error" }
+          ]
+        },
+        {
+          "id": "G2",
+          "desc": "提交报名信息后刷新页面持久化保留",
+          "steps": [
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "姓名" },
+                  { "label": "姓名" },
+                  { "role": "textbox", "nth": 0 }
+                ]
+              },
+              "value": "金标持久Z2"
+            },
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "邮箱" },
+                  { "label": "邮箱" },
+                  { "role": "textbox", "nth": 1 }
+                ]
+              },
+              "value": "z2@example.com"
+            },
+            {
+              "op": "select",
+              "target": {
+                "any_of": [
+                  { "role": "select", "label": "参与方式" },
+                  { "role": "select" }
+                ]
+              },
+              "value": "线下参会"
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["提交报名", "提交", "报名"]
+              }
+            },
+            { "op": "expect_text", "value": "金标持久Z2" },
+            { "op": "reload" },
+            { "op": "expect_text", "value": "金标持久Z2" },
+            { "op": "expect_text", "value": "z2@example.com" },
+            { "op": "expect_no_error" }
+          ]
+        }
+      ]
+    },
+    {
+      "message": "升级报名管理功能：1）在表单末尾新增两个选填字段「所属机构」和「备注」（留空也可正常提交），提交后一并展示并持久化；2）每条报名记录默认状态为「待审核」，提供「通过审核」按钮切换为「已通过」并持久化；3）在已报名列表上方新增「全部」「待审核」「已通过」三个状态筛选按钮。",
+      "expect_route": ["big_edit"],
+      "golden": [
+        {
+          "id": "G1",
+          "desc": "填写新增的所属机构与备注字段并刷新持久化",
+          "steps": [
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "姓名" },
+                  { "label": "姓名" },
+                  { "role": "textbox", "nth": 0 }
+                ]
+              },
+              "value": "金标机构Z3"
+            },
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "邮箱" },
+                  { "label": "邮箱" },
+                  { "role": "textbox", "nth": 1 }
+                ]
+              },
+              "value": "z3@example.com"
+            },
+            {
+              "op": "select",
+              "target": {
+                "any_of": [
+                  { "role": "select", "label": "参与方式" },
+                  { "role": "select" }
+                ]
+              },
+              "value": "线下参会"
+            },
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "机构" },
+                  { "label": "机构" },
+                  { "role": "textbox", "nth": 2 }
+                ]
+              },
+              "value": "金标研究院"
+            },
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "备注" },
+                  { "label": "备注" },
+                  { "role": "textbox", "nth": 3 }
+                ]
+              },
+              "value": "金标备注Q8"
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["提交报名", "提交", "报名"]
+              }
+            },
+            { "op": "expect_text", "value": "金标研究院" },
+            { "op": "reload" },
+            { "op": "expect_text", "value": "金标研究院" },
+            { "op": "expect_text", "value": "金标备注Q8" }
+          ]
+        },
+        {
+          "id": "G2",
+          "desc": "点击通过审核更新记录状态并刷新持久化",
+          "steps": [
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "姓名" },
+                  { "label": "姓名" },
+                  { "role": "textbox", "nth": 0 }
+                ]
+              },
+              "value": "金标审核Z4"
+            },
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "邮箱" },
+                  { "label": "邮箱" },
+                  { "role": "textbox", "nth": 1 }
+                ]
+              },
+              "value": "z4@example.com"
+            },
+            {
+              "op": "select",
+              "target": {
+                "any_of": [
+                  { "role": "select", "label": "参与方式" },
+                  { "role": "select" }
+                ]
+              },
+              "value": "线下参会"
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["提交报名", "提交", "报名"]
+              }
+            },
+            { "op": "snapshot_text", "name": "s_before" },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["通过审核", "审核通过"],
+                "nth": 0
+              }
+            },
+            { "op": "expect_text_changed", "from": "s_before" },
+            { "op": "reload" },
+            { "op": "expect_text_changed", "from": "s_before" },
+            { "op": "expect_no_error" }
+          ]
+        },
+        {
+          "id": "G3",
+          "desc": "切换待审核与已通过筛选按钮展示对应状态记录",
+          "steps": [
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "姓名" },
+                  { "label": "姓名" },
+                  { "role": "textbox", "nth": 0 }
+                ]
+              },
+              "value": "金标筛选Z5"
+            },
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "邮箱" },
+                  { "label": "邮箱" },
+                  { "role": "textbox", "nth": 1 }
+                ]
+              },
+              "value": "z5@example.com"
+            },
+            {
+              "op": "select",
+              "target": {
+                "any_of": [
+                  { "role": "select", "label": "参与方式" },
+                  { "role": "select" }
+                ]
+              },
+              "value": "线上直播"
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["提交报名", "提交", "报名"]
+              }
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["通过审核", "审核通过"],
+                "nth": 0
+              }
+            },
+            {
+              "op": "click",
+              "target": {
+                "any_of": [
+                  { "role": "button", "text": "待审核" },
+                  { "role": "any", "text": "待审核" }
+                ]
+              }
+            },
+            { "op": "snapshot_text", "name": "s_pending" },
+            {
+              "op": "click",
+              "target": {
+                "any_of": [
+                  { "role": "button", "text": "已通过" },
+                  { "role": "any", "text": "已通过" }
+                ]
+              }
+            },
+            { "op": "expect_text_changed", "from": "s_pending" },
+            { "op": "expect_no_error" }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,118 @@
+{
+  "id": "c02-pomodoro",
+  "title": "番茄钟计时器",
+  "notes": "检验专注/休息模式切换、真实倒计时运转与暂停，以及第 2 轮新增重置按钮恢复初始倒计时。",
+  "turns": [
+    {
+      "message": "做一个番茄钟计时器：提供「专注」（默认 25 分钟）和「休息」（默认 5 分钟）模式切换按钮，页面以 MM:SS 格式显示大号倒计时（如 25:00、05:00），提供「开始」和「暂停」按钮控制倒计时真实运转。",
+      "expect_route": ["new_app"],
+      "golden": [
+        {
+          "id": "G1",
+          "desc": "点击开始后倒计时真实运转并从 25:00 递减至 24:xx",
+          "steps": [
+            { "op": "expect_text", "value": "25:00" },
+            { "op": "snapshot_text", "name": "t0" },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["开始", "启动"] }
+            },
+            { "op": "wait", "ms": 1500 },
+            { "op": "expect_text_changed", "from": "t0" },
+            { "op": "expect_text", "value": ["24:", "24 :"] },
+            { "op": "expect_no_error" }
+          ]
+        },
+        {
+          "id": "G2",
+          "desc": "切换到休息模式后显示 5 分钟倒计时",
+          "steps": [
+            { "op": "expect_text", "value": "25:00" },
+            {
+              "op": "click",
+              "target": {
+                "any_of": [
+                  { "role": "button", "text": ["休息", "短休息"] },
+                  { "role": "any", "text": ["休息", "短休息"] }
+                ]
+              }
+            },
+            { "op": "expect_no_text", "value": "25:00" },
+            { "op": "expect_text", "value": "05:00" },
+            { "op": "expect_no_error" }
+          ]
+        },
+        {
+          "id": "G3",
+          "desc": "计时启动后点击暂停可停留在当前剩余时间",
+          "steps": [
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["开始", "启动"] }
+            },
+            { "op": "wait", "ms": 1500 },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["暂停", "停止"] }
+            },
+            { "op": "expect_text", "value": ["24:", "24 :"] },
+            { "op": "expect_no_error" }
+          ]
+        }
+      ]
+    },
+    {
+      "message": "在计时控制区新增一个「重置」按钮，点击后停止当前计时并将倒计时恢复为当前模式的初始时间（专注模式恢复为 25:00，休息模式恢复为 05:00）。",
+      "expect_route": ["small_edit"],
+      "golden": [
+        {
+          "id": "G1",
+          "desc": "专注模式运行后点击重置恢复为 25:00",
+          "steps": [
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["开始", "启动"] }
+            },
+            { "op": "wait", "ms": 1500 },
+            { "op": "expect_text", "value": ["24:", "24 :"] },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["重置", "复位"] }
+            },
+            { "op": "expect_text", "value": "25:00" },
+            { "op": "expect_no_error" }
+          ]
+        },
+        {
+          "id": "G2",
+          "desc": "休息模式运行后点击重置恢复为 05:00",
+          "steps": [
+            {
+              "op": "click",
+              "target": {
+                "any_of": [
+                  { "role": "button", "text": ["休息", "短休息"] },
+                  { "role": "any", "text": ["休息", "短休息"] }
+                ]
+              }
+            },
+            { "op": "expect_no_text", "value": "25:00" },
+            { "op": "expect_text", "value": "05:00" },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["开始", "启动"] }
+            },
+            { "op": "wait", "ms": 1500 },
+            { "op": "expect_text", "value": ["04:", "04 :"] },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["重置", "复位"] }
+            },
+            { "op": "expect_text", "value": "05:00" },
+            { "op": "expect_no_error" }
+          ]
+        }
+      ]
+    }
+  ]
+}

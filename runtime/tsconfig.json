@@ -1,0 +1,28 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": [],
+    "baseUrl": ".",
+    "paths": {
+      "@/components/ui": ["kit/components/ui/index.ts"],
+      "@/components/ui/*": ["kit/components/ui/*"],
+      "@/lib/*": ["kit/lib/*"],
+      "@/*": ["fixture/src/*"]
+    }
+  },
+  "include": ["kit/**/*.ts", "kit/**/*.tsx", "fixture/src/**/*.ts", "fixture/src/**/*.tsx"]
+}

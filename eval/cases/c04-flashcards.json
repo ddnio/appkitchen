@@ -1,0 +1,121 @@
+{
+  "id": "c04-flashcards",
+  "title": "英语单词记忆卡",
+  "notes": "覆盖翻面看释义、切换下一张、新增单词并持久化，以及第 2 轮标记已掌握和按掌握状态筛选。",
+  "turns": [
+    {
+      "message": "做一个英语单词卡应用：内置至少 2 张示例卡片；主卡片区默认展示当前单词（标注「单词面」），提供「翻面」按钮切换显示中文释义（切换标注为「释义面」），提供「下一张」按钮切换到下一张卡片；下方提供「单词」输入框、「释义」输入框和「添加单词」按钮，以及单词总览列表，所有卡片持久化保存（刷新不丢失）。",
+      "expect_route": ["new_app"],
+      "golden": [
+        {
+          "id": "G1",
+          "desc": "点击翻面切换查看释义并可点击下一张切换卡片",
+          "steps": [
+            { "op": "snapshot_text", "name": "front" },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["翻面", "显示释义", "查看释义", "翻转"]
+              }
+            },
+            { "op": "expect_text_changed", "from": "front" },
+            { "op": "snapshot_text", "name": "flipped" },
+            {
+              "op": "click",
+              "target": { "role": "button", "text": ["下一张", "下一个"] }
+            },
+            { "op": "expect_text_changed", "from": "flipped" },
+            { "op": "expect_no_error" }
+          ]
+        },
+        {
+          "id": "G2",
+          "desc": "新增自定义单词卡并在刷新页面后持久化保留",
+          "steps": [
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "单词" },
+                  { "label": "单词" },
+                  { "role": "textbox", "nth": 0 }
+                ]
+              },
+              "value": "GoldWordK4"
+            },
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "释义" },
+                  { "label": "释义" },
+                  { "role": "textbox", "nth": 1 }
+                ]
+              },
+              "value": "金标释义K4"
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["添加单词", "添加卡片", "添加", "新增"]
+              }
+            },
+            { "op": "expect_text", "value": "GoldWordK4" },
+            { "op": "expect_text", "value": "金标释义K4" },
+            { "op": "reload" },
+            { "op": "expect_text", "value": "GoldWordK4" },
+            { "op": "expect_text", "value": "金标释义K4" },
+            { "op": "expect_no_error" }
+          ]
+        }
+      ]
+    },
+    {
+      "message": "新增掌握进度功能：在学习卡片区添加「标记已掌握」按钮，点击将当前卡片标记为已掌握并实时显示已掌握数量统计（刷新后保留）；同时在顶部新增「全部」和「未掌握」筛选按钮，选择「未掌握」时隐藏已掌握的卡片。",
+      "expect_route": ["small_edit", "big_edit"],
+      "golden": [
+        {
+          "id": "G1",
+          "desc": "标记已掌握后刷新持久化且未掌握筛选能隐藏已掌握卡片",
+          "steps": [
+            { "op": "snapshot_text", "name": "s0" },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["标记已掌握", "标为已掌握", "设为已掌握"],
+                "nth": 0
+              }
+            },
+            { "op": "expect_text_changed", "from": "s0" },
+            { "op": "reload" },
+            { "op": "expect_text_changed", "from": "s0" },
+            {
+              "op": "click",
+              "target": {
+                "any_of": [
+                  { "role": "button", "text": "全部" },
+                  { "role": "any", "text": "全部" }
+                ]
+              }
+            },
+            { "op": "snapshot_text", "name": "all_view" },
+            {
+              "op": "click",
+              "target": {
+                "any_of": [
+                  { "role": "button", "text": "未掌握" },
+                  { "role": "any", "text": "未掌握" }
+                ]
+              }
+            },
+            { "op": "expect_text_changed", "from": "all_view" },
+            { "op": "expect_no_error" }
+          ]
+        }
+      ]
+    }
+  ]
+}

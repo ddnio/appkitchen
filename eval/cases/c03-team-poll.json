@@ -1,0 +1,135 @@
+{
+  "id": "c03-team-poll",
+  "title": "团队聚餐投票",
+  "notes": "覆盖选项投票计数与刷新持久化，以及第 2 轮支持动态新增投票选项并持久化。",
+  "turns": [
+    {
+      "message": "做一个团队聚餐投票应用：预设三个候选选项「火锅」「烧烤」「日料」，每个选项右侧放一个「投票」按钮并实时显示票数与占比；允许连续投票测试，所有票数需要持久化保存（刷新页面后票数保留）。",
+      "expect_route": ["new_app"],
+      "golden": [
+        {
+          "id": "G1",
+          "desc": "展示预设选项且投票后票数更新并刷新持久化",
+          "steps": [
+            { "op": "expect_text", "value": "火锅" },
+            { "op": "expect_text", "value": "烧烤" },
+            { "op": "expect_text", "value": "日料" },
+            { "op": "snapshot_text", "name": "s0" },
+            {
+              "op": "click",
+              "target": {
+                "any_of": [
+                  { "role": "button", "text": ["投票", "投一票"], "nth": 0 },
+                  { "role": "button", "text": "火锅" }
+                ]
+              }
+            },
+            { "op": "expect_text_changed", "from": "s0" },
+            { "op": "reload" },
+            { "op": "expect_text_changed", "from": "s0" },
+            { "op": "expect_no_error" }
+          ]
+        },
+        {
+          "id": "G2",
+          "desc": "可分别为不同候选选项投票并即时更新展示",
+          "steps": [
+            { "op": "snapshot_text", "name": "before1" },
+            {
+              "op": "click",
+              "target": {
+                "any_of": [
+                  { "role": "button", "text": ["投票", "投一票"], "nth": 0 },
+                  { "role": "button", "text": "火锅" }
+                ]
+              }
+            },
+            { "op": "expect_text_changed", "from": "before1" },
+            { "op": "snapshot_text", "name": "before2" },
+            {
+              "op": "click",
+              "target": {
+                "any_of": [
+                  { "role": "button", "text": ["投票", "投一票"], "nth": 1 },
+                  { "role": "button", "text": "烧烤" }
+                ]
+              }
+            },
+            { "op": "expect_text_changed", "from": "before2" },
+            { "op": "expect_no_error" }
+          ]
+        }
+      ]
+    },
+    {
+      "message": "在投票列表下方增加自定义添加功能：提供「新选项」输入框和「添加选项」按钮，提交后将新选项加入投票列表（初始 0 票且同样带「投票」按钮），新增的选项及票数均需持久化保存（刷新页面不丢失）。",
+      "expect_route": ["small_edit", "big_edit"],
+      "golden": [
+        {
+          "id": "G1",
+          "desc": "添加自定义投票选项并在刷新页面后持久化保留",
+          "steps": [
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "新选项" },
+                  { "label": "新选项" },
+                  { "role": "textbox" }
+                ]
+              },
+              "value": "金标川菜V9"
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["添加选项", "新增选项", "添加"]
+              }
+            },
+            { "op": "expect_text", "value": "金标川菜V9" },
+            { "op": "reload" },
+            { "op": "expect_text", "value": "金标川菜V9" },
+            { "op": "expect_no_error" }
+          ]
+        },
+        {
+          "id": "G2",
+          "desc": "新增自定义选项后页面上的投票按钮数量增加 1 个",
+          "steps": [
+            {
+              "op": "snapshot_count",
+              "name": "btn0",
+              "target": { "role": "button", "text": ["投票", "投一票"] }
+            },
+            {
+              "op": "fill",
+              "target": {
+                "any_of": [
+                  { "placeholder": "新选项" },
+                  { "label": "新选项" },
+                  { "role": "textbox" }
+                ]
+              },
+              "value": "金标烤鱼V8"
+            },
+            {
+              "op": "click",
+              "target": {
+                "role": "button",
+                "text": ["添加选项", "新增选项", "添加"]
+              }
+            },
+            {
+              "op": "expect_count_delta",
+              "target": { "role": "button", "text": ["投票", "投一票"] },
+              "from": "btn0",
+              "delta": 1
+            },
+            { "op": "expect_no_error" }
+          ]
+        }
+      ]
+    }
+  ]
+}

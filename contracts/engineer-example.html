@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>待办清单</title>
+<style>
+  .done .todo-text { text-decoration: line-through; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="container stack">
+  <h1 class="title">待办清单</h1>
+  <form id="add-form" class="row card">
+    <input class="input grow" data-testid="todo-input" placeholder="要做什么？">
+    <button class="btn btn-primary" data-testid="todo-submit" type="submit">添加</button>
+  </form>
+  <div class="row between">
+    <span class="muted">共 <b data-testid="todo-count">0</b> 项</span>
+  </div>
+  <ul class="list" data-testid="todo-list"></ul>
+  <p class="empty" id="empty">还没有待办，先添加一条吧</p>
+</div>
+<script>
+const state = { items: [] };
+const $ = (sel) => document.querySelector(sel);
+
+function render() {
+  const list = $('[data-testid="todo-list"]');
+  list.innerHTML = '';
+  for (const item of state.items) {
+    const li = document.createElement('li');
+    li.className = 'list-item row between' + (item.done ? ' done' : '');
+    li.setAttribute('data-testid', 'todo-item');
+    li.innerHTML = `
+      <label class="row">
+        <input type="checkbox" class="checkbox" data-testid="todo-toggle" ${item.done ? 'checked' : ''}>
+        <span class="todo-text"></span>
+      </label>
+      <button class="btn btn-danger btn-sm" data-testid="todo-delete">删除</button>`;
+    li.querySelector('.todo-text').textContent = item.text;
+    li.querySelector('[data-testid="todo-toggle"]').addEventListener('change', () => toggle(item));
+    li.querySelector('[data-testid="todo-delete"]').addEventListener('click', () => removeItem(item));
+    list.appendChild(li);
+  }
+  $('[data-testid="todo-count"]').textContent = state.items.length;
+  $('#empty').classList.toggle('hidden', state.items.length > 0);
+}
+
+async function addItem(text) {
+  const saved = await db.add('todos', { text, done: false });
+  state.items.unshift(saved);
+  render();
+}
+
+async function toggle(item) {
+  const saved = await db.update('todos', item.id, { done: !item.done });
+  Object.assign(item, saved);
+  render();
+}
+
+async function removeItem(item) {
+  await db.remove('todos', item.id);
+  state.items = state.items.filter((x) => x.id !== item.id);
+  render();
+}
+
+async function main() {
+  render();                                 // 先画骨架，保证不白屏
+  $('#add-form').addEventListener('submit', (e) => {
+    e.preventDefault();                     // 必须阻止表单跳转
+    const input = $('[data-testid="todo-input"]');
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    addItem(text).catch((err) => console.error(err));
+  });
+  const items = await db.list('todos');     // 再读数据
+  state.items = items.reverse();            // 新的在前
+  render();
+}
+
+main().catch((e) => console.error(e));
+</script>
+</body>
+</html>
