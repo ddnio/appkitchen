@@ -4,13 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildPreviewFrameKey,
   buildPreviewLoadFixError,
-  buildPreviewRuntimeErrorKey,
   canOfferPreviewLoadFix,
   createPreviewBridgeSession,
   loadPreviewDocFrame,
   PreviewGenerationGuard,
   PreviewIframe,
   resolvePreviewDocSrc,
+  shouldClearPreviewRuntimeErrors,
   shouldSurfacePreviewError,
 } from "./PreviewTab";
 
@@ -488,24 +488,26 @@ describe("shouldSurfacePreviewError (runtime error banner filtering)", () => {
 });
 
 describe("preview runtime error scope", () => {
-  const original = buildPreviewRuntimeErrorKey("p_a", 1, "run_a", 0, 0);
+  const original = { projectId: "p_a", versionN: 1, runId: "run_a", refreshNonce: 0, reloadNonce: 0 };
+
+  it("keeps current preview errors when initial replay first establishes a run ID", () => {
+    expect(shouldClearPreviewRuntimeErrors({ ...original, runId: null }, original)).toBe(false);
+  });
 
   it("clears errors when a different run starts, even if the version is unchanged", () => {
-    expect(buildPreviewRuntimeErrorKey("p_a", 1, "run_b", 0, 0)).not.toBe(original);
+    expect(shouldClearPreviewRuntimeErrors(original, { ...original, runId: "run_b" })).toBe(true);
   });
 
   it("keeps errors when the same run finishes without replacing the preview", () => {
-    const activeRunId = "run_a";
-    const latestRunId = "run_a";
-    const afterFinish = buildPreviewRuntimeErrorKey("p_a", 1, latestRunId, 0, 0);
-    expect(afterFinish).toBe(buildPreviewRuntimeErrorKey("p_a", 1, activeRunId, 0, 0));
+    expect(shouldClearPreviewRuntimeErrors(original, { ...original })).toBe(false);
+    expect(shouldClearPreviewRuntimeErrors(original, { ...original, runId: null })).toBe(false);
   });
 
   it("clears errors when the project, version, or preview reload changes", () => {
-    expect(buildPreviewRuntimeErrorKey("p_b", 1, "run_a", 0, 0)).not.toBe(original);
-    expect(buildPreviewRuntimeErrorKey("p_a", 2, "run_a", 0, 0)).not.toBe(original);
-    expect(buildPreviewRuntimeErrorKey("p_a", 1, "run_a", 1, 0)).not.toBe(original);
-    expect(buildPreviewRuntimeErrorKey("p_a", 1, "run_a", 0, 1)).not.toBe(original);
+    expect(shouldClearPreviewRuntimeErrors(original, { ...original, projectId: "p_b" })).toBe(true);
+    expect(shouldClearPreviewRuntimeErrors(original, { ...original, versionN: 2 })).toBe(true);
+    expect(shouldClearPreviewRuntimeErrors(original, { ...original, refreshNonce: 1 })).toBe(true);
+    expect(shouldClearPreviewRuntimeErrors(original, { ...original, reloadNonce: 1 })).toBe(true);
   });
 });
 

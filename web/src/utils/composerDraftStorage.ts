@@ -34,13 +34,10 @@ export function saveComposerDraft(projectId: string, draft: string): void {
   for (const listener of listeners) listener();
 }
 
-/** A response may only clear the draft it actually submitted. */
-export function composerDraftAfterSend(current: string, submitted: string, accepted: boolean): string {
-  return accepted && current === submitted ? "" : current;
+export function composerDraftAfterFailedSend(submitted: string, current: string): string {
+  return current ? `${submitted}\n${current}` : submitted;
 }
 
-export function finishSendingComposerDraft(projectId: string, submitted: string, accepted: boolean): void {
-  const current = loadComposerDraft(projectId);
-  const remaining = composerDraftAfterSend(current, submitted, accepted);
-  if (remaining !== current) saveComposerDraft(projectId, remaining);
+export function restoreComposerDraft(projectId: string, submitted: string): void {
+  saveComposerDraft(projectId, composerDraftAfterFailedSend(submitted, loadComposerDraft(projectId)));
 }

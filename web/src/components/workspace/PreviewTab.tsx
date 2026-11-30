@@ -43,15 +43,26 @@ export function buildPreviewFrameKey(
   return `${projectId}-${versionN ?? "none"}-${gen}`;
 }
 
-/** Runtime errors belong to one preview and one run. Ending that run keeps the same key. */
-export function buildPreviewRuntimeErrorKey(
-  projectId: string,
-  versionN: number | null,
-  runId: string | null,
-  refreshNonce: number,
-  reloadNonce: number
-): string {
-  return JSON.stringify([projectId, versionN, runId, refreshNonce, reloadNonce]);
+interface PreviewRuntimeErrorTarget {
+  projectId: string;
+  versionN: number | null;
+  runId: string | null;
+  refreshNonce: number;
+  reloadNonce: number;
+}
+
+export function shouldClearPreviewRuntimeErrors(
+  previous: PreviewRuntimeErrorTarget,
+  next: PreviewRuntimeErrorTarget
+): boolean {
+  return (
+    previous.projectId !== next.projectId ||
+    previous.versionN !== next.versionN ||
+    previous.refreshNonce !== next.refreshNonce ||
+    previous.reloadNonce !== next.reloadNonce ||
+    // The first run ID may arrive by replay after the current iframe has already reported an error.
+    (previous.runId !== null && next.runId !== null && previous.runId !== next.runId)
+  );
 }
 
 /**
@@ -744,12 +755,14 @@ export function PreviewTab({
   const [runtimeErrors, setRuntimeErrors] = useState<ProbeError[]>([]);
   const [bridgeRevoked, setBridgeRevoked] = useState(false);
 
-  const errorKey = buildPreviewRuntimeErrorKey(projectId, versionN, runId, refreshNonce, reloadNonce);
-  const [runtimeErrorKey, setRuntimeErrorKey] = useState(errorKey);
-  if (runtimeErrorKey !== errorKey) {
+  const errorTarget = { projectId, versionN, runId, refreshNonce, reloadNonce };
+  const [previousErrorTarget, setPreviousErrorTarget] = useState(errorTarget);
+  const clearErrors = shouldClearPreviewRuntimeErrors(previousErrorTarget, errorTarget);
+  if (clearErrors || (runId !== null && runId !== previousErrorTarget.runId)) {
     // Clear before rendering so an old message cannot be repaired against the new target.
-    setRuntimeErrorKey(errorKey);
-    setRuntimeErrors([]);
+    const previousRunId = projectId === previousErrorTarget.projectId ? previousErrorTarget.runId : null;
+    setPreviousErrorTarget({ ...errorTarget, runId: runId ?? previousRunId });
+    if (clearErrors) setRuntimeErrors([]);
   }
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);

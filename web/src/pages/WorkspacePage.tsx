@@ -65,8 +65,8 @@ import {
 import { applyConceptEvents, buildRunFlags } from "../utils/planConcepts";
 import { clearPlanDrafts, loadPlanDraft, savePlanDraft } from "../utils/planDraftStorage";
 import {
-  finishSendingComposerDraft,
   loadComposerDraft,
+  restoreComposerDraft,
   saveComposerDraft,
   subscribeToComposerDrafts,
 } from "../utils/composerDraftStorage";
@@ -173,6 +173,7 @@ export function WorkspacePage() {
   const activityRevRef = useRef(0);
   const lastSseActivityRef = useRef(0);
   const lastWatchdogPollRef = useRef(0);
+  const stopAttemptRef = useRef(0);
   const followAgentRef = useRef(followAgent);
   const projectGenRef = useRef(0);
   const loadProjectGenRef = useRef(0);
@@ -348,7 +349,8 @@ export function WorkspacePage() {
     (incoming: EngineEvent[]) => {
       if (incoming.length === 0) return;
 
-      collectTerminalRunIds(incoming, terminalRunIdsRef.current);
+      const terminalRunIds = collectTerminalRunIds(incoming, terminalRunIdsRef.current);
+      setStoppingRunId((prev) => (prev && terminalRunIds.has(prev) ? null : prev));
       const effects = collectFreshEventEffects(
         incoming,
         appliedSeqRef.current,
@@ -449,10 +451,10 @@ export function WorkspacePage() {
     };
   }, [projectId, eventsLoaded, sseReconnectNonce, applyIncomingEvents]);
 
-  // Active-run watchdog: if no SSE frame/heartbeat arrives for 20s while running, poll events + detail.
-  // Automatically stops when SSE hits terminal error or exhausts max reconnect attempts.
+  // During stop, check both endpoints every 3s even if SSE has disconnected.
+  // Otherwise, poll only when the active run's stream goes quiet.
   useEffect(() => {
-    if (!projectId || !eventsLoaded || !localActiveRun || sseDisconnected) return;
+    if (!projectId || (!stoppingRunId && (!eventsLoaded || !localActiveRun || sseDisconnected))) return;
 
     const projectGen = projectGenRef.current;
     let cancelled = false;
@@ -464,8 +466,10 @@ export function WorkspacePage() {
     const tick = async () => {
       if (cancelled || polling || projectGenRef.current !== projectGen) return;
       const now = Date.now();
-      if (now - lastSseActivityRef.current < SILENCE_THRESHOLD_MS) return;
-      if (now - lastWatchdogPollRef.current < POLL_COOLDOWN_MS) return;
+      if (!stoppingRunId) {
+        if (now - lastSseActivityRef.current < SILENCE_THRESHOLD_MS) return;
+        if (now - lastWatchdogPollRef.current < POLL_COOLDOWN_MS) return;
+      }
 
       polling = true;
       lastWatchdogPollRef.current = now;
@@ -504,6 +508,15 @@ export function WorkspacePage() {
           applyIncomingEvents(evRes.events);
         }
 
+        const stoppedRunIsAbsent =
+          stoppingRunId && detailRes && !staleSnapshot &&
+          detailRes.active_run?.run_id !== stoppingRunId;
+        if (stoppedRunIsAbsent) {
+          // The backend has released this run even if its terminal event has not reached us yet.
+          terminalRunIdsRef.current.add(stoppingRunId);
+          setStoppingRunId((prev) => (prev === stoppingRunId ? null : prev));
+        }
+
         if (detailRes && !staleSnapshot) {
           setDetail(detailRes);
           // Reconcile snapshot active_run against authoritative terminal run IDs so an
@@ -514,7 +527,7 @@ export function WorkspacePage() {
           );
           if (candidateActiveRun !== null) {
             setLocalActiveRun(candidateActiveRun);
-          } else if (evRes !== null && !pollStartedRun) {
+          } else if ((evRes !== null || stoppedRunIsAbsent) && !pollStartedRun) {
             setLocalActiveRun(null);
           }
           const sorted = [...(detailRes.versions ?? [])].sort((a, b) => b.n - a.n);
@@ -533,14 +546,24 @@ export function WorkspacePage() {
 
     const timer = window.setInterval(() => {
       void tick();
-    }, 4_000);
+    }, stoppingRunId ? 3_000 : 4_000);
 
     return () => {
       cancelled = true;
       pollController?.abort();
       window.clearInterval(timer);
     };
-  }, [projectId, eventsLoaded, localActiveRun, sseDisconnected, applyIncomingEvents]);
+  }, [projectId, eventsLoaded, localActiveRun, sseDisconnected, stoppingRunId, applyIncomingEvents]);
+
+  useEffect(() => {
+    if (!projectId || !stoppingRunId) return;
+    const timeout = window.setTimeout(() => {
+      stopAttemptRef.current += 1;
+      setStoppingRunId((prev) => (prev === stoppingRunId ? null : prev));
+      void loadProject({ silent: true });
+    }, 60_000);
+    return () => window.clearTimeout(timeout);
+  }, [projectId, stoppingRunId, loadProject]);
 
   const startRun = useCallback(
     async (payload: StartRunPayload): Promise<boolean> => {
@@ -616,15 +639,14 @@ export function WorkspacePage() {
   // Trigger initial prompt passed from HomePage
   useEffect(() => {
     const state = location.state as LocationState | null;
-    const initialPrompt = state?.initialPrompt?.trim();
+    const initialDraft = state?.initialPrompt ?? "";
+    const initialPrompt = initialDraft.trim();
     if (!initialPrompt || !projectId || !eventsLoaded || initialPromptSentRef.current) {
       return;
     }
     const initialPlanGate = Boolean(state?.planGate);
     initialPromptSentRef.current = true;
     setPlanGate(initialPlanGate);
-    const savedAsDraft = !loadComposerDraft(projectId);
-    if (savedAsDraft) saveComposerDraft(projectId, initialPrompt);
     navigate(location.pathname, { replace: true, state: null });
     void startRun({
       message: initialPrompt,
@@ -635,7 +657,7 @@ export function WorkspacePage() {
         autoPlan: shouldAutoPlan(),
       }),
     }).then((ok) => {
-      if (savedAsDraft) finishSendingComposerDraft(projectId, initialPrompt, ok);
+      if (!ok) restoreComposerDraft(projectId, initialDraft);
     });
   }, [location.state, location.pathname, projectId, eventsLoaded, navigate, startRun]);
 
@@ -837,8 +859,11 @@ export function WorkspacePage() {
 
   const runs = useMemo(() => buildTimeline(events), [events]);
   const latestRun = runs.length > 0 ? runs[runs.length - 1] : null;
-  const activeRunId =
-    localActiveRun?.run_id ?? (latestRun?.status === "running" ? latestRun.runId : null);
+  const timelineActiveRunId =
+    latestRun?.status === "running" && !terminalRunIdsRef.current.has(latestRun.runId)
+      ? latestRun.runId
+      : null;
+  const activeRunId = localActiveRun?.run_id ?? timelineActiveRunId;
   const isRunning = activeRunId !== null;
   const stopping = isRunning && stoppingRunId === activeRunId;
   const latestRunStopped = !isRunning && latestRun?.status === "stopped";
@@ -1014,11 +1039,16 @@ export function WorkspacePage() {
   async function handleStop() {
     if (!projectId || !activeRunId || stopping) return;
     const projectGen = projectGenRef.current;
+    const attempt = ++stopAttemptRef.current;
     setStoppingRunId(activeRunId);
     try {
       await api.stopRun(projectId);
     } catch (err) {
-      if (projectGenRef.current !== projectGen || terminalRunIdsRef.current.has(activeRunId)) return;
+      if (
+        projectGenRef.current !== projectGen ||
+        stopAttemptRef.current !== attempt ||
+        terminalRunIdsRef.current.has(activeRunId)
+      ) return;
       setStoppingRunId((prev) => (prev === activeRunId ? null : prev));
       notify(err instanceof Error ? err.message : "停止失败", "error");
     }
@@ -1027,6 +1057,7 @@ export function WorkspacePage() {
   async function handleSendChat() {
     const text = draft.trim();
     if (!text || isRunning || sending) return;
+    saveComposerDraft(projectId, "");
     const ok = await startRun({
       message: text,
       source: "chat",
@@ -1037,7 +1068,7 @@ export function WorkspacePage() {
         autoPlan: shouldAutoPlan(),
       }),
     });
-    finishSendingComposerDraft(projectId, draft, ok);
+    if (!ok) restoreComposerDraft(projectId, draft);
   }
 
   function handleComposerKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {

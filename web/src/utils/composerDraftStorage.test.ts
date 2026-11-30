@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  composerDraftAfterSend,
-  finishSendingComposerDraft,
+  composerDraftAfterFailedSend,
   loadComposerDraft,
+  restoreComposerDraft,
   saveComposerDraft,
   subscribeToComposerDrafts,
 } from "./composerDraftStorage";
@@ -43,38 +43,33 @@ describe("composer draft session storage", () => {
     vi.stubGlobal("sessionStorage", undefined);
     expect(() => saveComposerDraft("p_no_storage", "增加搜索")).not.toThrow();
     expect(loadComposerDraft("p_no_storage")).toBe("增加搜索");
-    finishSendingComposerDraft("p_no_storage", "增加搜索", true);
+    saveComposerDraft("p_no_storage", "");
     expect(loadComposerDraft("p_no_storage")).toBe("");
   });
 
-  it("lets a newly mounted composer observe the result of an earlier request", () => {
+  it("clears on submit and lets a newly mounted composer observe a failed send", () => {
     saveComposerDraft("p_a", "增加搜索");
     saveComposerDraft("p_b", "支持中文");
+    saveComposerDraft("p_a", "");
+    expect(loadComposerDraft("p_a")).toBe("");
+    saveComposerDraft("p_a", "加筛选");
     const onChange = vi.fn();
     const unsubscribe = subscribeToComposerDrafts(onChange);
 
-    finishSendingComposerDraft("p_a", "增加搜索", false);
-    expect(loadComposerDraft("p_a")).toBe("增加搜索");
-    expect(onChange).not.toHaveBeenCalled();
-
-    finishSendingComposerDraft("p_a", "增加搜索", true);
+    restoreComposerDraft("p_a", "增加搜索");
     expect(onChange).toHaveBeenCalledOnce();
-    expect(loadComposerDraft("p_a")).toBe("");
+    expect(loadComposerDraft("p_a")).toBe("增加搜索\n加筛选");
     expect(loadComposerDraft("p_b")).toBe("支持中文");
     unsubscribe();
   });
 });
 
-describe("composerDraftAfterSend", () => {
-  it("clears an accepted draft, including whitespace omitted from the request", () => {
-    expect(composerDraftAfterSend("  增加搜索  ", "  增加搜索  ", true)).toBe("");
+describe("composerDraftAfterFailedSend", () => {
+  it("restores the submitted draft verbatim when the composer is empty", () => {
+    expect(composerDraftAfterFailedSend("  增加搜索  ", "")).toBe("  增加搜索  ");
   });
 
-  it("preserves the full draft when the request fails", () => {
-    expect(composerDraftAfterSend("  增加搜索  ", "  增加搜索  ", false)).toBe("  增加搜索  ");
-  });
-
-  it("preserves edits made after submitting a draft", () => {
-    expect(composerDraftAfterSend("再加筛选", "增加搜索", true)).toBe("再加筛选");
+  it("prepends the submitted draft to edits made while the request was pending", () => {
+    expect(composerDraftAfterFailedSend("增加搜索", "再加筛选")).toBe("增加搜索\n再加筛选");
   });
 });
